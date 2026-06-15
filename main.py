@@ -102,13 +102,16 @@ async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], 
     
     if category == "browser":
         if action == "navigate":
-            return await browser_navigate(params["url"])
+            url = params.get("url") or params.get("link") or params.get("page_url", "")
+            return await browser_navigate(url)
         elif action == "get_text":
-            return await browser_get_text(params.get("selector", "body"))
+            return await browser_get_text(params.get("selector") or params.get("element", "body"))
         elif action == "search_google":
-            return await browser_search_google(params["query"])
+            query = params.get("query") or params.get("search_query") or params.get("text", "")
+            return await browser_search_google(query)
         elif action == "extract_content":
-            return await browser_extract_content(params["url"], params.get("selectors"))
+            url = params.get("url") or params.get("link") or params.get("page_url", "")
+            return await browser_extract_content(url, params.get("selectors"))
         elif action == "navigate_search_page":
             return await browser_navigate_search_page(
                 params.get("direction", "next"),
@@ -123,10 +126,12 @@ async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], 
     elif category == "memory":
         manager = get_memory_manager()
         if action == "save":
-            fact_id = await manager.add_fact(params["content"], params.get("category", "general"))
+            content = params.get("content") or params.get("fact") or params.get("text", "")
+            fact_id = await manager.add_fact(content, params.get("category", "general"))
             return {"success": True, "fact_id": fact_id}
         elif action == "search":
-            results = await manager.search_facts(params["query"], limit=params.get("limit", 5))
+            query = params.get("query") or params.get("search_query") or params.get("text", "")
+            results = await manager.search_facts(query, limit=params.get("limit", 5))
             formatted = [{"content": r["content"], "category": r["category"],
                           "importance": r["importance"], "similarity": round(r["similarity"], 3)}
                          for r in results]
@@ -142,47 +147,57 @@ async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], 
 
     elif category == "task":
         if action == "create":
-            task_id = task_create(session_id, params["description"], params.get("metadata"))
+            description = params.get("description") or params.get("text") or params.get("task", "")
+            task_id = task_create(session_id, description, params.get("metadata"))
             return task_id
         elif action == "add_attempt":
+            task_id = params.get("task_id") or params.get("id") or params.get("task", "")
             return task_add_attempt(
-                params["task_id"], params["actions_taken"],
-                params["result"], params["success"], params.get("error_message")
+                task_id, params.get("actions_taken") or params.get("actions", []),
+                params.get("result") or params.get("outcome"), params.get("success", True),
+                params.get("error_message") or params.get("error")
             )
         elif action == "add_insight":
+            task_id = params.get("task_id") or params.get("id") or params.get("task", "")
+            content = params.get("content") or params.get("text") or params.get("insight", "")
             return task_add_insight(
-                params["task_id"], params["content"],
+                task_id, content,
                 params.get("insight_type", "learning"), params.get("importance", 5)
             )
         elif action == "update_status":
-            return task_update_status(params["task_id"], params["status"])
+            task_id = params.get("task_id") or params.get("id") or params.get("task", "")
+            status = params.get("status") or params.get("state", "")
+            return task_update_status(task_id, status)
         elif action == "get_context":
-            return task_get_context(params["task_id"])
+            task_id = params.get("task_id") or params.get("id") or params.get("task", "")
+            return task_get_context(task_id)
         elif action == "list_incomplete":
             return task_list_incomplete(session_id)
         elif action == "search_similar":
-            return task_search_similar(params["description"], params.get("limit", 5))
+            description = params.get("description") or params.get("query") or params.get("text", "")
+            return task_search_similar(description, params.get("limit", 5))
         else:
             return {"error": f"Неизвестное действие task/{action}"}
 
     elif category == "result":
         manager = get_results_manager()
         if action == "save":
-            content = params["content"]
+            content = params.get("content") or params.get("data") or params.get("text", "")
             try:
                 content = json.loads(content) if isinstance(content, str) else content
             except Exception:
                 pass
             return result_save(
                 session_id=session_id,
-                result_type=params["result_type"],
+                result_type=params.get("result_type") or params.get("type") or "general",
                 content=content,
                 title=params.get("title"),
                 task_id=params.get("task_id"),
                 ttl_hours=params.get("ttl_hours", 24)
             )
         elif action == "get":
-            return result_get(params["result_id"])
+            result_id = params.get("result_id") or params.get("id", "")
+            return result_get(result_id)
         elif action == "list":
             return result_list(session_id, params.get("result_type"), params.get("limit", 10))
         elif action == "get_latest":
@@ -200,8 +215,9 @@ async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], 
             return {"success": False, "error": f"Навык '{skill_name}' не найден"}
         elif action == "run_script":
             skill_name = params.get("skill_name") or params.get("name")
+            script_name = params.get("script_name") or params.get("script") or params.get("name", "")
             return run_skill_script(
-                skill_loader, skill_name, params["script_name"],
+                skill_loader, skill_name, script_name,
                 params.get("args", []), params.get("timeout", 60)
             )
         else:
