@@ -25,6 +25,10 @@ AgentAnufry/
 ├── main.py                 # Gateway + Agent Loop
 ├── config.py               # Конфигурация
 ├── requirements.txt        # Зависимости Python
+├── console/
+│   ├── __init__.py         # Синглтон get_console() / get_input()
+│   ├── display.py          # Rich: панели, markdown, подсветка
+│   └── input_handler.py    # Prompt Toolkit: история ввода
 ├── tools/
 │   ├── registry.py         # Реестр инструментов (Lazy Loading)
 │   ├── shell.py            # Выполнение команд
@@ -245,6 +249,19 @@ ______
 **Подробнее:** см. [RESULTS_SYSTEM.md](docs/RESULTS_SYSTEM.md)
 _____
 
+**Красивая консоль** на базе Rich + Prompt Toolkit:
+
+- 📦 Панели, markdown, подсветка JSON-аргументов инструментов
+- ⌨️ История ввода (стрелки вверх/вниз), сохраняется между сессиями
+- 🔇 Легко отключается: `AGENT_RICH=0` или `console.disable()`
+
+```bash
+# отключить красивый вывод
+AGENT_RICH=0 python main.py
+```
+
+Модуль: `console/`
+
 # Пример работы
 
 ```
@@ -309,6 +326,7 @@ _____
 - 💾 SQLite persistence layer
 - ⚡ Lightweight Python AI agent framework
 - 🔌 Простое расширение через Python-модули
+- 🎨 Красивый терминальный интерфейс (Rich + Prompt Toolkit)
 
 ### SEO Keywords
 

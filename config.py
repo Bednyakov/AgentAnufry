@@ -132,3 +132,9 @@ WORKSPACE_DIR = os.getenv("WORKSPACE_DIR", os.path.expanduser("~/agent-workspace
 WORKSPACE_DIR = os.path.normpath(WORKSPACE_DIR)
 
 MAX_ITERATIONS = int(os.getenv("MAX_ITERATIONS", "20"))
+
+# ============================================
+# Console UI Configuration
+# ============================================
+# Отключить красивый вывод: AGENT_RICH=0
+AGENT_RICH = os.getenv("AGENT_RICH", "1") != "0"

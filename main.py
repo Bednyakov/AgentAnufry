@@ -11,7 +11,7 @@ from typing import List, Dict, Any
 from config import (
     LLM_PROVIDER, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL,
     LLM_TEMPERATURE, LLM_MAX_TOKENS, LLM_TIMEOUT,
-    MAX_ITERATIONS, get_provider_config
+    MAX_ITERATIONS, get_provider_config, AGENT_RICH
 )
 from llm import create_llm_provider
 from tools.shell import run_shell
@@ -37,6 +37,11 @@ from tools.registry import (
     get_core_tools, get_tool_catalog, get_category_tools, list_categories,
     get_registry_version, get_registry_info
 )
+from console import get_console, get_input
+
+# Консоль и ввод
+console = get_console(enabled=AGENT_RICH)
+user_input = get_input(enabled=AGENT_RICH)
 
 # Инициализация загрузчика навыков
 skill_loader = SkillLoader()
@@ -54,15 +59,18 @@ llm_provider = create_llm_provider(
     timeout=LLM_TIMEOUT,
 )
 
-print(f"🔧 Провайдер LLM: {LLM_PROVIDER}")
-print(f"📡 Базовый URL: {provider_config['base_url']}")
-print(f"🤖 Модель: {provider_config['model']}")
-print(f"⚙️  Function Calling: {'✓' if provider_config['supports_functions'] else '✗'}")
-
 # Информация о registry
 registry_info = get_registry_info()
-print(f"🛠️  Реестр инструментов: v{registry_info['version']} "
-      f"({registry_info['core_tools_count']} основных + {registry_info['total_extended_actions']} расширенных)")
+
+console.print_welcome(
+    provider=LLM_PROVIDER,
+    base_url=provider_config["base_url"],
+    model=provider_config["model"],
+    supports_functions=provider_config["supports_functions"],
+    registry_version=registry_info["version"],
+    core_tools=registry_info["core_tools_count"],
+    extended_actions=registry_info["total_extended_actions"],
+)
 
 # Основные инструменты — всегда отправляются (6 вместо 24)
 TOOLS = get_core_tools()
@@ -99,7 +107,7 @@ SYSTEM_PROMPT = f"""Ты — агент с доступом к локально�
 async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], session_id: str) -> Dict[str, Any]:
     """Диспетчеризует вызов tool_use в соответствующий обработчик."""
     params = params or {}  # Защита от None
-    
+
     if category == "browser":
         if action == "navigate":
             url = params.get("url") or params.get("link") or params.get("page_url", "")
@@ -270,7 +278,7 @@ async def agent_loop(user_message: str, session_id: str) -> str:
     5. Повторяет до MAX_ITERATIONS или финального ответа
     """
     global _cached_system_prompt, _cached_memory_hash
-    
+
     memory = get_memory_manager()
     await memory.add_conversation(session_id, "user", user_message)
 
@@ -306,19 +314,21 @@ async def agent_loop(user_message: str, session_id: str) -> str:
     ]
 
     for iteration in range(MAX_ITERATIONS):
-        print(f"\n--- Итерация {iteration + 1} ---")
+        console.print_iteration(iteration + 1, MAX_ITERATIONS)
 
         response = await llm_provider.create_completion(
             messages=messages,
             tools=TOOLS if provider_config["supports_functions"] else None,
             tool_choice="auto"
         )
-        
+
         # Логирование использования токенов
         if hasattr(response, 'usage') and response.usage:
-            print(f"📊 Токены: prompt={response.usage.prompt_tokens}, "
-                  f"completion={response.usage.completion_tokens}, "
-                  f"всего={response.usage.total_tokens}")
+            console.print_tokens(
+                response.usage.prompt_tokens,
+                response.usage.completion_tokens,
+                response.usage.total_tokens,
+            )
 
         message = response.choices[0].message
 
@@ -344,12 +354,12 @@ async def agent_loop(user_message: str, session_id: str) -> str:
             name = tool_call.function.name
             args = json.loads(tool_call.function.arguments)
 
-            print(f"🔧 Вызов: {name}({json.dumps(args, ensure_ascii=False)})")
+            console.print_tool_call(name, args)
 
             result = await execute_tool(name, args, session_id)
             result_str = json.dumps(result, ensure_ascii=False, default=str)
 
-            print(f"📤 Результат: {result_str[:500]}{'...' if len(result_str) > 500 else ''}")
+            console.print_tool_result(result)
 
             messages.append({
                 "role": "tool",
@@ -361,30 +371,26 @@ async def agent_loop(user_message: str, session_id: str) -> str:
 
 
 async def main():
-    print("=" * 50)
-    print("🤖 Агент Ануфрий с доступом к shell и памятью (Ctrl+C для выхода)")
-    print("=" * 50)
-
     session_id = str(uuid.uuid4())
-    print(f"📝 ID сессии: {session_id[:8]}...")
+    console.print_session(session_id)
 
     while True:
         try:
-            user_input = input("\n💬 Вы: ").strip()
-            if not user_input:
+            text = await user_input.get_input()
+            if not text:
                 continue
-            if user_input.lower() in ["exit", "quit", "выход"]:
+            if text.lower() in ["exit", "quit", "выход"]:
                 break
 
-            print("\n⏳ Агент думает...")
-            result = await agent_loop(user_input, session_id)
-            print(f"\n🤖 Агент: {result}")
+            console.print_thinking()
+            result = await agent_loop(text, session_id)
+            console.print_agent_response(result)
 
         except KeyboardInterrupt:
-            print("\n👋 До свидания!")
+            console.print_goodbye()
             break
         except Exception as e:
-            print(f"\n❌ Ошибка: {e}")
+            console.print_error(str(e))
 
     await browser_close()
 
