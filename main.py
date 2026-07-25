@@ -54,20 +54,20 @@ llm_provider = create_llm_provider(
     timeout=LLM_TIMEOUT,
 )
 
-print(f"🔧 LLM Provider: {LLM_PROVIDER}")
-print(f"📡 Base URL: {provider_config['base_url']}")
-print(f"🤖 Model: {provider_config['model']}")
+print(f"🔧 Провайдер LLM: {LLM_PROVIDER}")
+print(f"📡 Базовый URL: {provider_config['base_url']}")
+print(f"🤖 Модель: {provider_config['model']}")
 print(f"⚙️  Function Calling: {'✓' if provider_config['supports_functions'] else '✗'}")
 
 # Информация о registry
 registry_info = get_registry_info()
-print(f"🛠️  Tools Registry: v{registry_info['version']} "
-      f"({registry_info['core_tools_count']} core + {registry_info['total_extended_actions']} extended)")
+print(f"🛠️  Реестр инструментов: v{registry_info['version']} "
+      f"({registry_info['core_tools_count']} основных + {registry_info['total_extended_actions']} расширенных)")
 
-# Core tools — always sent (6 tools instead of 24)
+# Основные инструменты — всегда отправляются (6 вместо 24)
 TOOLS = get_core_tools()
 
-# Skills catalog for system prompt
+# Каталог навыков для системного промпта
 SKILLS_CATALOG = skill_loader.get_catalog_prompt()
 
 SYSTEM_PROMPT = f"""Ты — агент с доступом к локальной системе и долговременной памятью.
@@ -97,7 +97,7 @@ SYSTEM_PROMPT = f"""Ты — агент с доступом к локально�
 
 
 async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], session_id: str) -> Dict[str, Any]:
-    """Dispatches a consolidated tool_use call to the appropriate handler."""
+    """Диспетчеризует вызов tool_use в соответствующий обработчик."""
     params = params or {}  # Защита от None
     
     if category == "browser":
@@ -316,9 +316,9 @@ async def agent_loop(user_message: str, session_id: str) -> str:
         
         # Логирование использования токенов
         if hasattr(response, 'usage') and response.usage:
-            print(f"📊 Tokens: prompt={response.usage.prompt_tokens}, "
+            print(f"📊 Токены: prompt={response.usage.prompt_tokens}, "
                   f"completion={response.usage.completion_tokens}, "
-                  f"total={response.usage.total_tokens}")
+                  f"всего={response.usage.total_tokens}")
 
         message = response.choices[0].message
 

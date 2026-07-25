@@ -1,16 +1,16 @@
 """
-Tool registry with lazy loading and consolidated tools.
+Реестр инструментов с ленивой загрузкой и консолидированными вызовами.
 
-Core tools are always available. Extended tools are loaded on demand
-via tool_get_available / tool_use, reducing token usage by ~60-70%.
+Основные инструменты доступны всегда. Расширенные загруются по требованию
+через tool_get_available / tool_use, сокращая расход токенов на ~60-70%.
 """
 
 from typing import Dict, List, Any, Optional
 
-# Registry version for tracking changes and migrations
+# Версия реестра для отслеживания изменений и миграций
 REGISTRY_VERSION = "1.0.0"
 
-# === CORE TOOLS (always sent to LLM) ===
+# === ОСНОВНЫЕ ИНСТРУМЕНТЫ (всегда отправляются LLM) ===
 CORE_TOOLS = [
     {
         "type": "function",
@@ -108,7 +108,7 @@ CORE_TOOLS = [
     },
 ]
 
-# === EXTENDED TOOLS (loaded on demand) ===
+# === РАСШИРЕННЫЕ ИНСТРУМЕНТЫ (загружаются по требованию) ===
 EXTENDED_TOOLS: Dict[str, Dict[str, Any]] = {
     "browser": {
         "description": "Инструменты браузера: навигация, поиск Google, извлечение контента",
@@ -282,17 +282,17 @@ EXTENDED_TOOLS: Dict[str, Dict[str, Any]] = {
 
 
 def get_core_tools() -> List[Dict[str, Any]]:
-    """Returns core tools always available to the LLM."""
+    """Возвращает основные инструменты, всегда доступные LLM."""
     return CORE_TOOLS.copy()
 
 
 def get_registry_version() -> str:
-    """Returns the current registry version."""
+    """Возвращает текущую версию реестра."""
     return REGISTRY_VERSION
 
 
 def get_registry_info() -> Dict[str, Any]:
-    """Returns full registry information including version and stats."""
+    """Возвращает полную информацию о реестре: версию и статистику."""
     return {
         "version": REGISTRY_VERSION,
         "core_tools_count": len(CORE_TOOLS),
@@ -303,7 +303,7 @@ def get_registry_info() -> Dict[str, Any]:
 
 
 def get_tool_catalog() -> str:
-    """Returns a compact catalog of available tool categories for the system prompt."""
+    """Возвращает компактный каталог категорий инструментов для системного промпта."""
     lines = ["Доступные категории инструментов (вызови tool_get_available(category) для деталей):"]
     for cat, info in EXTENDED_TOOLS.items():
         lines.append(f"- {cat}: {info['description']}")
@@ -311,10 +311,10 @@ def get_tool_catalog() -> str:
 
 
 def get_category_tools(category: str) -> Optional[Dict[str, Any]]:
-    """Returns full info for a tool category."""
+    """Возвращает полную информацию о категории инструментов."""
     return EXTENDED_TOOLS.get(category)
 
 
 def list_categories() -> List[str]:
-    """Returns all available category names."""
+    """Возвращает список всех доступных категорий."""
     return list(EXTENDED_TOOLS.keys())
