@@ -29,6 +29,8 @@
 - `category` - категория (user_info, solution, preference, skill, general)
 - `importance` - важность (1-10)
 - `embedding` - векторное представление (JSON)
+- `embedding_model` - модель, которой создан эмбеддинг
+- `embedding_dim` - размерность вектора
 - `created_at` - дата создания
 - `last_accessed` - последний доступ
 - `access_count` - количество обращений
@@ -50,6 +52,8 @@
 - `result` - результат выполнения
 - `success` - успешность (boolean)
 - `embedding` - векторное представление (JSON)
+- `embedding_model` - модель, которой создан эмбеддинг
+- `embedding_dim` - размерность вектора
 - `created_at` - дата создания
 - `last_used` - последнее использование
 - `use_count` - количество использований
@@ -194,6 +198,11 @@ context = await memory.get_skill_context(
 Настройки в `config.py`:
 - `LLM_API_KEY` - ключ для OpenAI API (embeddings)
 - `LLM_BASE_URL` - базовый URL API
+- `EMBEDDINGS_PROVIDER` - провайдер эмбеддингов (openai, openrouter, local, ollama, etc.)
+- `EMBEDDINGS_MODEL` - модель эмбеддингов (text-embedding-3-small, text-embedding-3-large, etc.)
+- `EMBEDDINGS_BASE_URL` - базовый URL для эмбеддингов (отдельно от LLM)
+- `EMBEDDINGS_API_KEY` - API ключ для эмбеддингов (отдельно от LLM)
+- `LOCAL_EMBEDDINGS_MODEL` - локальная модель для sentence-transformers
 
 База данных создаётся автоматически в `memory/agent_memory.db`.
 
@@ -231,17 +240,62 @@ results = await memory.search_facts(
 4. **Проверяйте статистику** - следите за ростом базы данных
 5. **Используйте семантический поиск** - он лучше ключевых слов
 
-## Ограничения
+## Версионирование эмбеддингов и миграция
 
-- Embeddings требуют API вызовы (стоимость)
-- Поиск по большой базе может быть медленным
-- SQLite не подходит для высоконагруженных систем
-- Максимальный размер embedding: ~1536 измерений
+Система теперь поддерживает версионирование эмбеддингов для безопасной смены моделей:
+
+### Новые возможности
+
+1. **Автоматическое версионирование** - при сохранении каждого факта записывается модель и размерность эмбеддинга
+2. **Проверка совместимости** - `check_embedding_compatibility()` показывает, какие модели в БД и нужна ли миграция
+3. **Автоматическая миграция** - `reembed_all()` пересчитывает все эмбеддинги текущей моделью с батчингом
+4. **Фильтрация при поиске** - поиск автоматически игнорирует факты с несовместимыми эмбеддингами
+
+### Инструменты для миграции
+
+```python
+# Проверить совместимость
+compat = await memory.check_embedding_compatibility()
+# {"current_model": "text-embedding-3-large", "needs_migration": True, ...}
+
+# Пересчитать все эмбеддинги
+result = await memory.reembed_all(batch_size=50)
+# {"facts": {"updated": 100, "failed": 0}, "skills": {"updated": 50, "failed": 0}, ...}
+
+# Подробная статистика
+stats = await memory.get_embedding_stats()
+```
+
+### Новые инструменты для LLM агента
+
+- **memory_check_embeddings** - проверить совместимость эмбеддингов
+- **memory_reembed_all** - запустить миграцию всех эмбеддингов
+- **memory_embedding_stats** - подробная статистика по эмбеддингам
+
+## Локальные эмбеддинги (sentence-transformers)
+
+Поддержка локальных моделей через `EMBEDDINGS_PROVIDER=local`:
+
+```bash
+# В .env
+EMBEDDINGS_PROVIDER=local
+LOCAL_EMBEDDINGS_MODEL=sentence-transformers/all-MiniLM-L6-v2
+```
+
+Требует установки: `pip install sentence-transformers`
+
+## Батчинг эмбеддингов
+
+Все методы получения эмбеддингов теперь поддерживают батчинг для эффективности:
+- `_get_embeddings_batch(texts, batch_size)` - батчевый API для любых провайдеров
+- Автоматический батчинг при миграции (`reembed_all`)
 
 ## Будущие улучшения
 
+- [x] Версионирование эмбеддингов и безопасная миграция
+- [x] Батчинг для ускорения обработки
+- [x] Поддержка локальных моделей (sentence-transformers)
 - [ ] Кэширование embeddings
-- [ ] Поддержка других embedding моделей
 - [ ] Миграция на векторную БД (Qdrant, Weaviate)
 - [ ] Автоматическое резюмирование длинных диалогов
 - [ ] Экспорт/импорт памяти

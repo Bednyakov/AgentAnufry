@@ -1,6 +1,7 @@
 """
 Менеджер долговременной памяти агента.
-Использует SQLite для хранения и OpenAI embeddings для семантического поиска.
+Использует SQLite для хранения и embeddings для семантического поиска.
+Поддерживает версионирование эмбеддингов, батчинг, локальные модели и миграцию.
 """
 
 import sqlite3
@@ -14,6 +15,7 @@ from openai import AsyncOpenAI
 
 from config import (
     EMBEDDINGS_PROVIDER, EMBEDDINGS_MODEL, EMBEDDINGS_BASE_URL, EMBEDDINGS_API_KEY,
+    LOCAL_EMBEDDINGS_MODEL,
     IMPORTANCE_CLASSIFIER_MODEL, LLM_MODEL, LLM_BASE_URL, LLM_API_KEY
 )
 
@@ -25,19 +27,24 @@ class MemoryManager:
     - Использует embeddings для семантического поиска
     - Автоматически классифицирует важность информации
     - Очищает устаревшие данные
+    - Поддерживает версионирование эмбеддингов и миграцию между моделями
     """
     
     def __init__(self, db_path: str = "memory/agent_memory.db"):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Клиент для embeddings
+        # Клиент для embeddings (API)
         self.embeddings_client = AsyncOpenAI(
             api_key=EMBEDDINGS_API_KEY,
             base_url=EMBEDDINGS_BASE_URL
         )
         self.embeddings_model = EMBEDDINGS_MODEL
         self.embeddings_provider = EMBEDDINGS_PROVIDER
+        
+        # Клиент для локальных embeddings (sentence-transformers)
+        self._local_embeddings_model = None
+        self._local_model_name = LOCAL_EMBEDDINGS_MODEL
         
         # Клиент для классификации важности
         self.llm_client = AsyncOpenAI(
@@ -48,8 +55,24 @@ class MemoryManager:
         
         self._init_db()
     
+    def _get_local_embeddings_model(self):
+        """Ленивая инициализация локальной модели эмбеддингов."""
+        if self._local_embeddings_model is None:
+            try:
+                from sentence_transformers import SentenceTransformer
+                print(f"🔄 Загрузка локальной модели эмбеддингов: {self._local_model_name}")
+                self._local_embeddings_model = SentenceTransformer(self._local_model_name)
+                print(f"✅ Локальная модель загружена успешно")
+            except ImportError:
+                print("⚠️ sentence-transformers не установлен. Установите: pip install sentence-transformers")
+                self._local_embeddings_model = False  # Маркер что попытка была
+            except Exception as e:
+                print(f"⚠️ Ошибка загрузки локальной модели: {e}")
+                self._local_embeddings_model = False
+        return self._local_embeddings_model
+    
     def _init_db(self):
-        """Инициализирует базу данных."""
+        """Инициализирует базу данных с версионированием эмбеддингов."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
@@ -61,12 +84,22 @@ class MemoryManager:
                 category TEXT,
                 importance INTEGER DEFAULT 5,
                 embedding BLOB,
+                embedding_model TEXT,
+                embedding_dim INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 last_accessed TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 access_count INTEGER DEFAULT 0,
                 metadata TEXT
             )
         """)
+        
+        # Миграция: добавляем колонки для версионирования, если их нет
+        cursor.execute("PRAGMA table_info(facts)")
+        columns = [col[1] for col in cursor.fetchall()]
+        if "embedding_model" not in columns:
+            cursor.execute("ALTER TABLE facts ADD COLUMN embedding_model TEXT")
+        if "embedding_dim" not in columns:
+            cursor.execute("ALTER TABLE facts ADD COLUMN embedding_dim INTEGER")
         
         # Таблица для истории диалогов (среднесрочная память)
         cursor.execute("""
@@ -90,23 +123,40 @@ class MemoryManager:
                 result TEXT,
                 success BOOLEAN,
                 embedding BLOB,
+                embedding_model TEXT,
+                embedding_dim INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 last_used TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 use_count INTEGER DEFAULT 1
             )
         """)
         
+        # Миграция для skill_memory
+        cursor.execute("PRAGMA table_info(skill_memory)")
+        columns = [col[1] for col in cursor.fetchall()]
+        if "embedding_model" not in columns:
+            cursor.execute("ALTER TABLE skill_memory ADD COLUMN embedding_model TEXT")
+        if "embedding_dim" not in columns:
+            cursor.execute("ALTER TABLE skill_memory ADD COLUMN embedding_dim INTEGER")
+        
         # Индексы для быстрого поиска
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_facts_importance ON facts(importance)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_facts_category ON facts(category)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_facts_embedding_model ON facts(embedding_model)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_conversations_session ON conversations(session_id)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_skill_name ON skill_memory(skill_name)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_skill_embedding_model ON skill_memory(embedding_model)")
         
         conn.commit()
         conn.close()
     
     async def _get_embedding(self, text: str) -> List[float]:
-        """Получает embedding для текста через API."""
+        """Получает embedding для текста через API или локальную модель."""
+        # Локальные embeddings
+        if self.embeddings_provider == "local":
+            return await self._get_local_embedding(text)
+        
+        # API embeddings
         try:
             # Для Yandex Cloud и других провайдеров, которые не поддерживают embeddings,
             # отключаем их использование
@@ -114,22 +164,84 @@ class MemoryManager:
                 # Yandex Cloud не поддерживает embeddings API
                 return []
             
-            if self.embeddings_provider == "local":
-                # TODO: Реализовать локальные embeddings через sentence-transformers
-                print("⚠️ Локальные embeddings пока не реализованы, используется заглушка")
-                return []
-            
             response = await self.embeddings_client.embeddings.create(
                 model=self.embeddings_model,
                 input=text,
-                encoding_format="float"  # Явно указываем формат
+                encoding_format="float"
             )
             return response.data[0].embedding
         except Exception as e:
-            # Если embeddings не поддерживаются, возвращаем пустой список
-            # Это отключит семантический поиск, но не сломает работу агента
             print(f"⚠️ Ошибка получения embedding (модель: {self.embeddings_model}, провайдер: {self.embeddings_provider}): {e}")
             return []
+    
+    async def _get_local_embedding(self, text: str) -> List[float]:
+        """Получает embedding через локальную модель sentence-transformers."""
+        model = self._get_local_embeddings_model()
+        if not model:
+            return []
+        
+        try:
+            # sentence-transformers работает синхронно, запускаем в executor
+            loop = asyncio.get_event_loop()
+            embedding = await loop.run_in_executor(None, model.encode, text)
+            return embedding.tolist()
+        except Exception as e:
+            print(f"⚠️ Ошибка локального embedding: {e}")
+            return []
+    
+    async def _get_embeddings_batch(self, texts: List[str], batch_size: int = 50) -> List[List[float]]:
+        """
+        Получает embeddings для списка текстов батчами.
+        Поддерживает и API, и локальные модели.
+        """
+        if not texts:
+            return []
+        
+        # Локальные embeddings - обрабатываем батчами для эффективности
+        if self.embeddings_provider == "local":
+            return await self._get_local_embeddings_batch(texts, batch_size)
+        
+        # API embeddings - проверяем поддержку батчинга
+        all_embeddings = []
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i:i + batch_size]
+            try:
+                # Для Yandex Cloud - отключаем
+                if self.embeddings_provider == "openai" and "yandex" in self.embeddings_client.base_url.lower():
+                    return [[] for _ in texts]
+                
+                response = await self.embeddings_client.embeddings.create(
+                    model=self.embeddings_model,
+                    input=batch,
+                    encoding_format="float"
+                )
+                # Сохраняем порядок
+                batch_embeddings = [d.embedding for d in sorted(response.data, key=lambda x: x.index)]
+                all_embeddings.extend(batch_embeddings)
+            except Exception as e:
+                print(f"⚠️ Ошибка батчинга embeddings (батч {i//batch_size + 1}): {e}")
+                # Заполняем пустыми для сохранения порядка
+                all_embeddings.extend([[] for _ in batch])
+        
+        return all_embeddings
+    
+    async def _get_local_embeddings_batch(self, texts: List[str], batch_size: int = 32) -> List[List[float]]:
+        """Получает локальные embeddings батчами."""
+        model = self._get_local_embeddings_model()
+        if not model:
+            return [[] for _ in texts]
+        
+        try:
+            loop = asyncio.get_event_loop()
+            # sentence-transformers поддерживает батчинг нативно
+            embeddings = await loop.run_in_executor(
+                None, 
+                lambda: model.encode(texts, batch_size=batch_size, show_progress_bar=False)
+            )
+            return embeddings.tolist()
+        except Exception as e:
+            print(f"⚠️ Ошибка батчинга локальных embeddings: {e}")
+            return [[] for _ in texts]
     
     def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
         """Вычисляет косинусное сходство между двумя векторами."""
@@ -203,24 +315,28 @@ class MemoryManager:
         importance: Optional[int] = None,
         metadata: Optional[Dict[str, Any]] = None
     ) -> int:
-        """Добавляет факт в долговременную память."""
+        """Добавляет факт в долговременную память с версионированием эмбеддинга."""
         if importance is None:
             importance = await self.classify_importance(content, category)
         
         embedding = await self._get_embedding(content)
         embedding_blob = json.dumps(embedding) if embedding else None
+        embedding_model = self.embeddings_model if embedding else None
+        embedding_dim = len(embedding) if embedding else None
         
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
         cursor.execute("""
-            INSERT INTO facts (content, category, importance, embedding, metadata)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO facts (content, category, importance, embedding, embedding_model, embedding_dim, metadata)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (
             content,
             category,
             importance,
             embedding_blob,
+            embedding_model,
+            embedding_dim,
             json.dumps(metadata) if metadata else None
         ))
         
@@ -235,11 +351,19 @@ class MemoryManager:
         query: str, 
         limit: int = 5,
         min_importance: int = 4,
-        category: Optional[str] = None
+        category: Optional[str] = None,
+        require_same_model: bool = True
     ) -> List[Dict[str, Any]]:
         """
         Ищет релевантные факты используя семантический поиск.
         Возвращает топ-N наиболее похожих фактов.
+        
+        Args:
+            query: Поисковый запрос
+            limit: Максимальное количество результатов
+            min_importance: Минимальная важность факта
+            category: Фильтр по категории
+            require_same_model: Если True, ищет только факты с той же моделью эмбеддингов
         """
         query_embedding = await self._get_embedding(query)
         if not query_embedding:
@@ -249,12 +373,17 @@ class MemoryManager:
         cursor = conn.cursor()
         
         # Получаем все факты с достаточной важностью
-        sql = "SELECT id, content, category, importance, embedding, metadata FROM facts WHERE importance >= ?"
+        sql = "SELECT id, content, category, importance, embedding, embedding_model, embedding_dim, metadata FROM facts WHERE importance >= ?"
         params = [min_importance]
         
         if category:
             sql += " AND category = ?"
             params.append(category)
+        
+        # Фильтруем по модели эмбеддинга, чтобы избежать сравнения несовместимых векторов
+        if require_same_model:
+            sql += " AND embedding_model = ?"
+            params.append(self.embeddings_model)
         
         cursor.execute(sql, params)
         rows = cursor.fetchall()
@@ -262,11 +391,17 @@ class MemoryManager:
         # Вычисляем сходство для каждого факта
         results = []
         for row in rows:
-            fact_id, content, cat, importance, embedding_blob, metadata = row
+            fact_id, content, cat, importance, embedding_blob, stored_model, stored_dim, metadata = row
             if not embedding_blob:
                 continue
             
             fact_embedding = json.loads(embedding_blob)
+            
+            # Дополнительная проверка размерности
+            if stored_dim and len(fact_embedding) != stored_dim:
+                print(f"⚠️ Факт #{fact_id}: размерность эмбеддинга не совпадает ({len(fact_embedding)} vs {stored_dim})")
+                continue
+            
             similarity = self._cosine_similarity(query_embedding, fact_embedding)
             
             results.append({
@@ -360,9 +495,11 @@ class MemoryManager:
         result: str,
         success: bool
     ):
-        """Сохраняет информацию об использовании навыка."""
+        """Сохраняет информацию об использовании навыка с версионированием эмбеддинга."""
         embedding = await self._get_embedding(f"{skill_name}: {usage_context}")
         embedding_blob = json.dumps(embedding) if embedding else None
+        embedding_model = self.embeddings_model if embedding else None
+        embedding_dim = len(embedding) if embedding else None
         
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -383,11 +520,11 @@ class MemoryManager:
                 WHERE id = ?
             """, (result, success, existing[0]))
         else:
-            # Создаём новую запись | developer Bednyakov
+            # Создаём новую запись
             cursor.execute("""
-                INSERT INTO skill_memory (skill_name, usage_context, result, success, embedding)
-                VALUES (?, ?, ?, ?, ?)
-            """, (skill_name, usage_context, result, success, embedding_blob))
+                INSERT INTO skill_memory (skill_name, usage_context, result, success, embedding, embedding_model, embedding_dim)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (skill_name, usage_context, result, success, embedding_blob, embedding_model, embedding_dim))
         
         conn.commit()
         conn.close()
@@ -404,21 +541,25 @@ class MemoryManager:
                 return []
             
             cursor.execute("""
-                SELECT usage_context, result, success, embedding, use_count, last_used
+                SELECT usage_context, result, success, embedding, embedding_model, embedding_dim, use_count, last_used
                 FROM skill_memory
-                WHERE skill_name = ? AND success = 1
+                WHERE skill_name = ? AND success = 1 AND embedding_model = ?
                 ORDER BY last_used DESC
                 LIMIT 10
-            """, (skill_name,))
+            """, (skill_name, self.embeddings_model))
             
             rows = cursor.fetchall()
             results = []
             
-            for usage_context, result, success, embedding_blob, use_count, last_used in rows:
+            for usage_context, result, success, embedding_blob, stored_model, stored_dim, use_count, last_used in rows:
                 if not embedding_blob:
                     continue
                 
                 skill_embedding = json.loads(embedding_blob)
+                
+                if stored_dim and len(skill_embedding) != stored_dim:
+                    continue
+                
                 similarity = self._cosine_similarity(query_embedding, skill_embedding)
                 
                 results.append({
@@ -516,6 +657,19 @@ class MemoryManager:
         """)
         top_categories = cursor.fetchall()
         
+        # Статистика эмбеддингов
+        cursor.execute("SELECT COUNT(*) FROM facts WHERE embedding IS NOT NULL")
+        facts_with_embeddings = cursor.fetchone()[0]
+        
+        cursor.execute("SELECT COUNT(*) FROM skill_memory WHERE embedding IS NOT NULL")
+        skills_with_embeddings = cursor.fetchone()[0]
+        
+        cursor.execute("SELECT DISTINCT embedding_model FROM facts WHERE embedding_model IS NOT NULL")
+        fact_models = [r[0] for r in cursor.fetchall()]
+        
+        cursor.execute("SELECT DISTINCT embedding_model FROM skill_memory WHERE embedding_model IS NOT NULL")
+        skill_models = [r[0] for r in cursor.fetchall()]
+        
         conn.close()
         
         return {
@@ -524,7 +678,300 @@ class MemoryManager:
             "conversations_count": conversations_count or 0,
             "skills_tracked": skills_count or 0,
             "total_skill_uses": total_skill_uses or 0,
-            "top_categories": [{"category": cat, "count": cnt} for cat, cnt in top_categories]
+            "top_categories": [{"category": cat, "count": cnt} for cat, cnt in top_categories],
+            "embeddings": {
+                "facts_with_embeddings": facts_with_embeddings or 0,
+                "skills_with_embeddings": skills_with_embeddings or 0,
+                "models_in_facts": fact_models,
+                "models_in_skills": skill_models,
+                "current_model": self.embeddings_model,
+                "current_provider": self.embeddings_provider
+            }
+        }
+    
+    async def check_embedding_compatibility(self) -> Dict[str, Any]:
+        """
+        Проверяет совместимость текущей модели эмбеддингов с сохраненными векторами.
+        Возвращает информацию о сохраненных моделях и нужна ли миграция.
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Проверяем таблицу facts
+        cursor.execute("""
+            SELECT embedding_model, embedding_dim, COUNT(*) 
+            FROM facts 
+            WHERE embedding IS NOT NULL 
+            GROUP BY embedding_model, embedding_dim
+        """)
+        facts_rows = cursor.fetchall()
+        
+        # Проверяем таблицу skill_memory
+        cursor.execute("""
+            SELECT embedding_model, embedding_dim, COUNT(*) 
+            FROM skill_memory 
+            WHERE embedding IS NOT NULL 
+            GROUP BY embedding_model, embedding_dim
+        """)
+        skills_rows = cursor.fetchall()
+        
+        conn.close()
+        
+        current_model = self.embeddings_model
+        current_dim = None
+        
+        # Определяем размерность текущей модели
+        if self.embeddings_provider != "local":
+            # Для API моделей пробуем получить эмбеддинг тестового текста
+            test_embedding = await self._get_embedding("test")
+            current_dim = len(test_embedding) if test_embedding else None
+        else:
+            # Для локальной модели
+            model = self._get_local_embeddings_model()
+            if model:
+                current_dim = model.get_sentence_embedding_dimension()
+        
+        stored_models = []
+        needs_migration = False
+        
+        for model, dim, count in facts_rows:
+            stored_models.append({
+                "table": "facts",
+                "model": model,
+                "dim": dim,
+                "count": count
+            })
+            if model != current_model or (dim and current_dim and dim != current_dim):
+                needs_migration = True
+        
+        for model, dim, count in skills_rows:
+            stored_models.append({
+                "table": "skill_memory",
+                "model": model,
+                "dim": dim,
+                "count": count
+            })
+            if model != current_model or (dim and current_dim and dim != current_dim):
+                needs_migration = True
+        
+        return {
+            "current_model": current_model,
+            "current_dim": current_dim,
+            "stored_models": stored_models,
+            "needs_migration": needs_migration,
+            "total_vectors": sum(m["count"] for m in stored_models)
+        }
+    
+    async def reembed_all_facts(self, batch_size: int = 50) -> Dict[str, int]:
+        """
+        Пересчитывает эмбеддинги для всех фактов текущей моделью.
+        Использует батчинг для эффективности.
+        
+        Args:
+            batch_size: Размер батча для обработки
+            
+        Returns:
+            Статистика обновления
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            SELECT id, content FROM facts WHERE embedding IS NOT NULL
+        """)
+        rows = cursor.fetchall()
+        conn.close()
+        
+        if not rows:
+            return {"updated": 0, "failed": 0, "total": 0, "skipped": 0}
+        
+        updated = 0
+        failed = 0
+        skipped = 0
+        
+        # Обрабатываем батчами
+        for i in range(0, len(rows), batch_size):
+            batch = rows[i:i + batch_size]
+            texts = [r[1] for r in batch]
+            ids = [r[0] for r in batch]
+            
+            # Получаем эмбеддинги батчем
+            embeddings = await self._get_embeddings_batch(texts, batch_size)
+            
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            for fact_id, emb in zip(ids, embeddings):
+                if emb:
+                    cursor.execute("""
+                        UPDATE facts 
+                        SET embedding = ?, embedding_model = ?, embedding_dim = ?
+                        WHERE id = ?
+                    """, (json.dumps(emb), self.embeddings_model, len(emb), fact_id))
+                    updated += 1
+                else:
+                    failed += 1
+            
+            conn.commit()
+            conn.close()
+            
+            # Небольшая пауза между батчами для API rate limits
+            if self.embeddings_provider != "local" and i + batch_size < len(rows):
+                await asyncio.sleep(0.1)
+        
+        return {"updated": updated, "failed": failed, "skipped": skipped, "total": len(rows)}
+    
+    async def reembed_all_skills(self, batch_size: int = 50) -> Dict[str, int]:
+        """
+        Пересчитывает эмбеддинги для всех записей skill_memory текущей моделью.
+        
+        Args:
+            batch_size: Размер батча для обработки
+            
+        Returns:
+            Статистика обновления
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            SELECT id, skill_name, usage_context FROM skill_memory WHERE embedding IS NOT NULL
+        """)
+        rows = cursor.fetchall()
+        conn.close()
+        
+        if not rows:
+            return {"updated": 0, "failed": 0, "total": 0, "skipped": 0}
+        
+        updated = 0
+        failed = 0
+        skipped = 0
+        
+        for i in range(0, len(rows), batch_size):
+            batch = rows[i:i + batch_size]
+            texts = [f"{r[1]}: {r[2]}" for r in batch]
+            ids = [r[0] for r in batch]
+            
+            embeddings = await self._get_embeddings_batch(texts, batch_size)
+            
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            for skill_id, emb in zip(ids, embeddings):
+                if emb:
+                    cursor.execute("""
+                        UPDATE skill_memory 
+                        SET embedding = ?, embedding_model = ?, embedding_dim = ?
+                        WHERE id = ?
+                    """, (json.dumps(emb), self.embeddings_model, len(emb), skill_id))
+                    updated += 1
+                else:
+                    failed += 1
+            
+            conn.commit()
+            conn.close()
+            
+            if self.embeddings_provider != "local" and i + batch_size < len(rows):
+                await asyncio.sleep(0.1)
+        
+        return {"updated": updated, "failed": failed, "skipped": skipped, "total": len(rows)}
+    
+    async def reembed_all(self, batch_size: int = 50) -> Dict[str, Any]:
+        """
+        Полная миграция: пересчитывает эмбеддинги для фактов и навыков.
+        
+        Args:
+            batch_size: Размер батча для обработки
+            
+        Returns:
+            Общая статистика миграции
+        """
+        print(f"🔄 Начинаем миграцию эмбеддингов на модель: {self.embeddings_model}")
+        
+        facts_result = await self.reembed_all_facts(batch_size)
+        print(f"   ✅ Факты: обновлено {facts_result['updated']}, ошибок {facts_result['failed']}")
+        
+        skills_result = await self.reembed_all_skills(batch_size)
+        print(f"   ✅ Навыки: обновлено {skills_result['updated']}, ошибок {skills_result['failed']}")
+        
+        return {
+            "facts": facts_result,
+            "skills": skills_result,
+            "total_updated": facts_result["updated"] + skills_result["updated"],
+            "total_failed": facts_result["failed"] + skills_result["failed"]
+        }
+    
+    async def get_embedding_stats(self) -> Dict[str, Any]:
+        """
+        Возвращает подробную статистику по эмбеддингам в базе данных.
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Статистика по facts
+        cursor.execute("""
+            SELECT 
+                COUNT(*) as total,
+                COUNT(embedding) as with_embedding,
+                COUNT(CASE WHEN embedding_model IS NOT NULL THEN 1 END) as with_model,
+                AVG(embedding_dim) as avg_dim
+            FROM facts
+        """)
+        facts_stats = cursor.fetchone()
+        
+        # Статистика по skill_memory
+        cursor.execute("""
+            SELECT 
+                COUNT(*) as total,
+                COUNT(embedding) as with_embedding,
+                COUNT(CASE WHEN embedding_model IS NOT NULL THEN 1 END) as with_model,
+                AVG(embedding_dim) as avg_dim
+            FROM skill_memory
+        """)
+        skills_stats = cursor.fetchone()
+        
+        # Распределение по моделям
+        cursor.execute("""
+            SELECT embedding_model, embedding_dim, COUNT(*) 
+            FROM facts 
+            WHERE embedding IS NOT NULL 
+            GROUP BY embedding_model, embedding_dim
+        """)
+        facts_by_model = cursor.fetchall()
+        
+        cursor.execute("""
+            SELECT embedding_model, embedding_dim, COUNT(*) 
+            FROM skill_memory 
+            WHERE embedding IS NOT NULL 
+            GROUP BY embedding_model, embedding_dim
+        """)
+        skills_by_model = cursor.fetchall()
+        
+        conn.close()
+        
+        return {
+            "facts": {
+                "total": facts_stats[0],
+                "with_embedding": facts_stats[1],
+                "with_model_info": facts_stats[2],
+                "avg_dimension": round(facts_stats[3] or 0),
+                "by_model": [
+                    {"model": m, "dim": d, "count": c} 
+                    for m, d, c in facts_by_model
+                ]
+            },
+            "skills": {
+                "total": skills_stats[0],
+                "with_embedding": skills_stats[1],
+                "with_model_info": skills_stats[2],
+                "avg_dimension": round(skills_stats[3] or 0),
+                "by_model": [
+                    {"model": m, "dim": d, "count": c} 
+                    for m, d, c in skills_by_model
+                ]
+            },
+            "current_model": self.embeddings_model,
+            "current_provider": self.embeddings_provider
         }
     
     async def build_context_prompt(

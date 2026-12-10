@@ -47,7 +47,6 @@ async def memory_search(query: str, limit: int = 5) -> Dict[str, Any]:
             }
         
         formatted_results = []
-        # dev Bednyakov
         for r in results:
             formatted_results.append({
                 "content": r["content"],
@@ -86,5 +85,35 @@ async def memory_cleanup(days: int = 30) -> Dict[str, Any]:
             "deleted_conversations": result["deleted_conversations"],
             "message": f"Удалено {result['deleted_facts']} фактов и {result['deleted_conversations']} диалогов старше {days} дней"
         }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+async def memory_check_embeddings() -> Dict[str, Any]:
+    """Проверяет совместимость эмбеддингов с текущей моделью."""
+    try:
+        manager = get_memory_manager()
+        result = await manager.check_embedding_compatibility()
+        return {"success": True, **result}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+async def memory_reembed_all(batch_size: int = 50) -> Dict[str, Any]:
+    """Пересчитывает все эмбеддинги текущей моделью (миграция)."""
+    try:
+        manager = get_memory_manager()
+        result = await manager.reembed_all(batch_size=batch_size)
+        return {"success": True, **result}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+async def memory_embedding_stats() -> Dict[str, Any]:
+    """Возвращает подробную статистику по эмбеддингам."""
+    try:
+        manager = get_memory_manager()
+        result = await manager.get_embedding_stats()
+        return {"success": True, **result}
     except Exception as e:
         return {"success": False, "error": str(e)}
