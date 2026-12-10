@@ -4,7 +4,9 @@
 """
 
 import asyncio
-from tools.browser import browser_search_google, browser_extract_content, browser_close
+
+from tools.browser import browser_close, browser_extract_content, browser_search_google
+
 
 async def test_search_and_extract():
     """Тестирует поиск и извлечение контента."""
@@ -20,7 +22,7 @@ async def test_search_and_extract():
     
     if search_results.get("success"):
         print(f"✅ Поиск успешен! Найдено результатов: {search_results.get('count', 0)}")
-        print(f"\nПервые 3 результата:")
+        print("\nПервые 3 результата:")
         for i, result in enumerate(search_results.get("results", [])[:3], 1):
             print(f"\n{i}. {result.get('title', 'Без заголовка')}")
             print(f"   URL: {result.get('link', 'N/A')}")
@@ -34,16 +36,16 @@ async def test_search_and_extract():
     if search_results.get("results"):
         first_url = search_results["results"][0].get("link")
         
-        print(f"\n📍 Шаг 2: Извлекаем контент с первой страницы...")
+        print("\n📍 Шаг 2: Извлекаем контент с первой страницы...")
         print(f"URL: {first_url}")
         
         content_result = await browser_extract_content(first_url)
         
         if content_result.get("success"):
-            print(f"✅ Контент успешно извлечен!")
+            print("✅ Контент успешно извлечен!")
             print(f"   Заголовок: {content_result.get('title', 'N/A')}")
             print(f"   Размер контента: {content_result.get('content_length', 0)} символов")
-            print(f"\nПервые 300 символов контента:")
+            print("\nПервые 300 символов контента:")
             print("-" * 60)
             print(content_result.get('content', '')[:300] + "...")
             print("-" * 60)

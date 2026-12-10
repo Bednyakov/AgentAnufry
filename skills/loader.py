@@ -1,14 +1,14 @@
-import os
-import yaml
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any
+
+import yaml
 
 # Путь к навыкам относительно корня проекта
 PROJECT_ROOT = Path(__file__).parent.parent
 SKILLS_DIR = PROJECT_ROOT / "skills"
 
 class Skill:
-    def __init__(self, path: Path, metadata: Dict[str, Any], content: str):
+    def __init__(self, path: Path, metadata: dict[str, Any], content: str):
         self.path = path
         self.name = metadata.get("name", path.name)
         self.description = metadata.get("description", "")
@@ -19,7 +19,7 @@ class Skill:
         self.scripts_dir = path / "scripts"
         self.references_dir = path / "references"
 
-    def get_script_path(self, script_name: str) -> Optional[Path]:
+    def get_script_path(self, script_name: str) -> Path | None:
         p = self.scripts_dir / script_name
         return p if p.exists() else None
 
@@ -27,8 +27,8 @@ class Skill:
 class SkillLoader:
     def __init__(self, skills_dir: str = SKILLS_DIR):
         self.skills_dir = Path(skills_dir)
-        self._registry: Dict[str, Dict[str, Any]] = {}   # лёгкие метаданные
-        self._loaded: Dict[str, Skill] = {}              # полностью загруженные
+        self._registry: dict[str, dict[str, Any]] = {}   # лёгкие метаданные
+        self._loaded: dict[str, Skill] = {}              # полностью загруженные
 
     def scan(self):
         """Сканирует директорию и загружает только YAML-frontmatter (дешево)."""
@@ -54,7 +54,7 @@ class SkillLoader:
             except Exception as e:
                 print(f"⚠️ Ошибка сканирования навыка {skill_path.name}: {e}")
 
-    def _extract_frontmatter(self, text: str) -> Dict[str, Any]:
+    def _extract_frontmatter(self, text: str) -> dict[str, Any]:
         """Парсит YAML frontmatter из Markdown."""
         if text.startswith("---"):
             parts = text.split("---", 2)
@@ -62,7 +62,7 @@ class SkillLoader:
                 return yaml.safe_load(parts[1]) or {}
         return {}
 
-    def load_full(self, name: str) -> Optional[Skill]:
+    def load_full(self, name: str) -> Skill | None:
         """Загружает полное содержимое SKILL.md (markdown без frontmatter)."""
         if name in self._loaded:
             return self._loaded[name]
@@ -85,7 +85,7 @@ class SkillLoader:
         self._loaded[name] = skill
         return skill
 
-    def match(self, query: str) -> List[Skill]:
+    def match(self, query: str) -> list[Skill]:
         """Находит навыки, чьи триггеры встречаются в запросе пользователя."""
         query_lower = query.lower()
         matched = []
@@ -111,7 +111,7 @@ class SkillLoader:
         lines.append("\nКогда пользователь упоминает триггер, ты получишь полные инструкции навыка.")
         return "\n".join(lines)
 
-    def get_script_path(self, skill_name: str, script_name: str) -> Optional[Path]:
+    def get_script_path(self, skill_name: str, script_name: str) -> Path | None:
         """Возвращает путь к скрипту навыка."""
         skill = self._loaded.get(skill_name) or self.load_full(skill_name)
         if not skill:

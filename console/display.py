@@ -7,22 +7,23 @@
 Включение Live-рендеринга: AGENT_LIVE=1
 """
 
+import json
 import os
 import sys
-import json
 import time
-from typing import Any, Optional, List
 from dataclasses import dataclass
+from typing import Any
 
-from rich.console import Console as RichConsole, Group
+from rich import box
+from rich.console import Console as RichConsole
+from rich.console import Group
+from rich.layout import Layout
+from rich.live import Live
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
-from rich import box
-from rich.live import Live
-from rich.layout import Layout
 
 from console.theme import (
     BOX_STYLES,
@@ -45,7 +46,7 @@ class AgentConsole:
     Поддерживает Live + Layout для стабильного рендеринга без мерцания.
     """
 
-    def __init__(self, enabled: Optional[bool] = None, theme: Optional[str] = None):
+    def __init__(self, enabled: bool | None = None, theme: str | None = None):
         if enabled is None:
             enabled = os.getenv("AGENT_RICH", "1") != "0"
         self._enabled = enabled
@@ -71,7 +72,7 @@ class AgentConsole:
         
         if self._enabled:
             self._rc = RichConsole(theme=self._theme, highlight=False)
-            self._conversation_log: List[ConversationEntry] = []
+            self._conversation_log: list[ConversationEntry] = []
             self._thinking_active = False
             self._live_started = False
             self._layout = self._build_layout()
@@ -161,7 +162,7 @@ class AgentConsole:
 
     # ---------- включение/выключение ----------
 
-    def enable(self, theme: Optional[str] = None):
+    def enable(self, theme: str | None = None):
         self._enabled = True
         if theme is None:
             theme = os.getenv("AGENT_THEME", "auto")

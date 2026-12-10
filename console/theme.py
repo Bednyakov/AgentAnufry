@@ -6,9 +6,9 @@
 """
 
 import os
-from rich.theme import Theme
-from rich.console import Console as RichConsole
 
+from rich.console import Console as RichConsole
+from rich.theme import Theme
 
 # 8-цветная тема (обратная совместимость)
 AGENT_THEME_8COLOR = Theme({

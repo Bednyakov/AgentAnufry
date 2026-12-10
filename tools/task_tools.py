@@ -2,9 +2,9 @@
 Инструменты для работы с отслеживанием задач агента.
 """
 
-from typing import Dict, Any, List, Optional
-from memory.task_tracker import TaskTracker
+from typing import Any
 
+from memory.task_tracker import TaskTracker
 
 # Глобальный экземпляр трекера задач
 _task_tracker = None
@@ -18,7 +18,7 @@ def get_task_tracker() -> TaskTracker:
     return _task_tracker
 
 
-def task_create(session_id: str, description: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def task_create(session_id: str, description: str, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
     """Создаёт новую задачу для отслеживания."""
     try:
         tracker = get_task_tracker()
@@ -34,11 +34,11 @@ def task_create(session_id: str, description: str, metadata: Optional[Dict[str, 
 
 def task_add_attempt(
     task_id: int,
-    actions_taken: List[str],
+    actions_taken: list[str],
     result: str,
     success: bool,
-    error_message: Optional[str] = None
-) -> Dict[str, Any]:
+    error_message: str | None = None
+) -> dict[str, Any]:
     """Добавляет попытку выполнения задачи."""
     try:
         tracker = get_task_tracker()
@@ -63,7 +63,7 @@ def task_add_insight(
     content: str,
     insight_type: str = "learning",
     importance: int = 5
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Добавляет ключевой вывод из задачи."""
     try:
         tracker = get_task_tracker()
@@ -76,7 +76,7 @@ def task_add_insight(
         return {"success": False, "error": str(e)}
 
 
-def task_update_status(task_id: int, status: str) -> Dict[str, Any]:
+def task_update_status(task_id: int, status: str) -> dict[str, Any]:
     """Обновляет статус задачи (in_progress, completed, failed, blocked)."""
     try:
         tracker = get_task_tracker()
@@ -90,7 +90,7 @@ def task_update_status(task_id: int, status: str) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-def task_get_context(task_id: int) -> Dict[str, Any]:
+def task_get_context(task_id: int) -> dict[str, Any]:
     """Получает полный контекст задачи для продолжения работы."""
     try:
         tracker = get_task_tracker()
@@ -112,7 +112,7 @@ def task_get_context(task_id: int) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-def task_list_incomplete(session_id: str) -> Dict[str, Any]:
+def task_list_incomplete(session_id: str) -> dict[str, Any]:
     """Показывает список незавершённых задач текущей сессии."""
     try:
         tracker = get_task_tracker()
@@ -134,7 +134,7 @@ def task_list_incomplete(session_id: str) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-def task_search_similar(description: str, limit: int = 5) -> Dict[str, Any]:
+def task_search_similar(description: str, limit: int = 5) -> dict[str, Any]:
     """Ищет похожие задачи (особенно полезно для поиска успешных решений)."""
     try:
         tracker = get_task_tracker()

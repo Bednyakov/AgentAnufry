@@ -10,8 +10,8 @@ from pathlib import Path
 # Добавляем корневую директорию в путь
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from config import IMPORTANCE_CLASSIFIER_MODEL, LLM_BASE_URL, LLM_MODEL, LLM_PROVIDER
 from memory.manager import MemoryManager
-from config import IMPORTANCE_CLASSIFIER_MODEL, LLM_MODEL, LLM_BASE_URL, LLM_PROVIDER
 
 
 async def test_importance_classifier():

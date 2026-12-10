@@ -4,8 +4,8 @@
 """
 
 import os
-import tempfile
 import shutil
+import tempfile
 from pathlib import Path
 
 # Временно переопределяем WORKSPACE_DIR для теста
@@ -13,14 +13,17 @@ test_workspace = tempfile.mkdtemp(prefix="test_agent_workspace_")
 print(f"Создана тестовая директория: {test_workspace}")
 
 # Патчим config
-import sys
+import sys  # noqa: E402
+
 sys.path.insert(0, os.path.dirname(__file__))
-import config
+import config  # noqa: E402
+
 original_workspace = config.WORKSPACE_DIR
 config.WORKSPACE_DIR = test_workspace
 
 # Импортируем после патча
-from tools.filesystem import write_file, read_file, list_dir, _normalize_path
+from tools.filesystem import _normalize_path, list_dir, write_file  # noqa: E402
+
 
 def test_normalize_path():
     """Тест функции нормализации путей."""
@@ -97,7 +100,7 @@ def test_write_and_read():
         print(f"✗ ОШИБКА: Создана вложенная директория {nested_dir}")
         all_correct = False
     else:
-        print(f"✓ Вложенная директория НЕ создана (правильно)")
+        print("✓ Вложенная директория НЕ создана (правильно)")
     
     return all_correct
 

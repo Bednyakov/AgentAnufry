@@ -5,7 +5,7 @@
 через tool_get_available / tool_use, сокращая расход токенов на ~60-70%.
 """
 
-from typing import Dict, List, Any, Optional
+from typing import Any
 
 # Версия реестра для отслеживания изменений и миграций
 REGISTRY_VERSION = "1.0.0"
@@ -109,7 +109,7 @@ CORE_TOOLS = [
 ]
 
 # === РАСШИРЕННЫЕ ИНСТРУМЕНТЫ (загружаются по требованию) ===
-EXTENDED_TOOLS: Dict[str, Dict[str, Any]] = {
+EXTENDED_TOOLS: dict[str, dict[str, Any]] = {
     "browser": {
         "description": "Инструменты браузера: навигация, поиск Google, извлечение контента",
         "actions": {
@@ -281,7 +281,7 @@ EXTENDED_TOOLS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def get_core_tools() -> List[Dict[str, Any]]:
+def get_core_tools() -> list[dict[str, Any]]:
     """Возвращает основные инструменты, всегда доступные LLM."""
     return CORE_TOOLS.copy()
 
@@ -291,7 +291,7 @@ def get_registry_version() -> str:
     return REGISTRY_VERSION
 
 
-def get_registry_info() -> Dict[str, Any]:
+def get_registry_info() -> dict[str, Any]:
     """Возвращает полную информацию о реестре: версию и статистику."""
     return {
         "version": REGISTRY_VERSION,
@@ -310,11 +310,11 @@ def get_tool_catalog() -> str:
     return "\n".join(lines)
 
 
-def get_category_tools(category: str) -> Optional[Dict[str, Any]]:
+def get_category_tools(category: str) -> dict[str, Any] | None:
     """Возвращает полную информацию о категории инструментов."""
     return EXTENDED_TOOLS.get(category)
 
 
-def list_categories() -> List[str]:
+def list_categories() -> list[str]:
     """Возвращает список всех доступных категорий."""
     return list(EXTENDED_TOOLS.keys())

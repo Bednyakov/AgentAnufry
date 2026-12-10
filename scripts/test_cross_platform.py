@@ -4,14 +4,15 @@
 Проверяет определение ОС и выполнение базовых команд.
 """
 
-import sys
 import os
+import sys
 
 # Добавляем корневую директорию в путь
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tools.shell import detect_os, get_shell_config, get_dangerous_commands, run_shell
 from config import WORKSPACE_DIR
+from tools.shell import detect_os, get_dangerous_commands, get_shell_config, run_shell
+
 
 def test_os_detection():
     """Тест определения операционной системы."""
@@ -96,9 +97,9 @@ def test_dangerous_commands():
         result = run_shell(cmd, timeout=1)
         
         if not result["success"] and "Заблокирована" in result["stderr"]:
-            print(f"✓ Команда успешно заблокирована")
+            print("✓ Команда успешно заблокирована")
         else:
-            print(f"✗ ВНИМАНИЕ: Команда не была заблокирована!")
+            print("✗ ВНИМАНИЕ: Команда не была заблокирована!")
     
     print()
 
@@ -111,22 +112,22 @@ def test_workspace_creation():
     print(f"📁 Рабочая директория: {WORKSPACE_DIR}")
     
     if os.path.exists(WORKSPACE_DIR):
-        print(f"✓ Директория существует")
+        print("✓ Директория существует")
         
         # Проверяем возможность записи
         test_file = os.path.join(WORKSPACE_DIR, "test_cross_platform.txt")
         try:
             with open(test_file, "w") as f:
                 f.write("Test from cross-platform script\n")
-            print(f"✓ Запись в директорию работает")
+            print("✓ Запись в директорию работает")
             
             # Удаляем тестовый файл
             os.remove(test_file)
-            print(f"✓ Удаление файлов работает")
+            print("✓ Удаление файлов работает")
         except Exception as e:
             print(f"✗ Ошибка при работе с файлами: {e}")
     else:
-        print(f"✗ Директория не существует")
+        print("✗ Директория не существует")
     
     print()
 

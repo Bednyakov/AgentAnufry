@@ -1,8 +1,9 @@
 import os
-import json
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any
+
 from config import WORKSPACE_DIR
+
 
 def _normalize_path(path: str) -> str:
     """Нормализует путь, удаляя дублирующийся префикс workspace."""
@@ -17,7 +18,7 @@ def _normalize_path(path: str) -> str:
     
     return path
 
-def read_file(path: str, offset: int = 0, limit: int = 100) -> Dict[str, Any]:
+def read_file(path: str, offset: int = 0, limit: int = 100) -> dict[str, Any]:
     """Читает файл из рабочей директории."""
     path = _normalize_path(path)
     full_path = Path(WORKSPACE_DIR) / path
@@ -28,7 +29,7 @@ def read_file(path: str, offset: int = 0, limit: int = 100) -> Dict[str, Any]:
         return {"success": False, "error": "Доступ за пределами workspace запрещён"}
     
     try:
-        with open(full_path, 'r', encoding='utf-8') as f:
+        with open(full_path, encoding='utf-8') as f:
             lines = f.readlines()
             total_lines = len(lines)
             selected = lines[offset:offset + limit]
@@ -44,7 +45,7 @@ def read_file(path: str, offset: int = 0, limit: int = 100) -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-def write_file(path: str, content: str, append: bool = False) -> Dict[str, Any]:
+def write_file(path: str, content: str, append: bool = False) -> dict[str, Any]:
     """Записывает или дописывает файл."""
     path = _normalize_path(path)
     full_path = Path(WORKSPACE_DIR) / path
@@ -62,7 +63,7 @@ def write_file(path: str, content: str, append: bool = False) -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-def list_dir(path: str = ".") -> Dict[str, Any]:
+def list_dir(path: str = ".") -> dict[str, Any]:
     """Список файлов в директории."""
     path = _normalize_path(path)
     full_path = Path(WORKSPACE_DIR) / path
@@ -85,7 +86,7 @@ def list_dir(path: str = ".") -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-def search_files(pattern: str, path: str = ".") -> Dict[str, Any]:
+def search_files(pattern: str, path: str = ".") -> dict[str, Any]:
     """Поиск файлов по паттерну (grep-like)."""
     import subprocess
     path = _normalize_path(path)

@@ -2,10 +2,9 @@
 Инструменты для работы с долговременной памятью агента.
 """
 
-from typing import Dict, Any
-from memory import MemoryManager
-import asyncio
+from typing import Any
 
+from memory import MemoryManager
 
 # Глобальный экземпляр менеджера памяти
 _memory_manager = None
@@ -19,7 +18,7 @@ def get_memory_manager() -> MemoryManager:
     return _memory_manager
 
 
-async def memory_save_fact(content: str, category: str = "general") -> Dict[str, Any]:
+async def memory_save_fact(content: str, category: str = "general") -> dict[str, Any]:
     """Сохраняет важный факт в долговременную память."""
     try:
         manager = get_memory_manager()
@@ -33,7 +32,7 @@ async def memory_save_fact(content: str, category: str = "general") -> Dict[str,
         return {"success": False, "error": str(e)}
 
 
-async def memory_search(query: str, limit: int = 5) -> Dict[str, Any]:
+async def memory_search(query: str, limit: int = 5) -> dict[str, Any]:
     """Ищет релевантную информацию в памяти."""
     try:
         manager = get_memory_manager()
@@ -64,7 +63,7 @@ async def memory_search(query: str, limit: int = 5) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-async def memory_get_summary() -> Dict[str, Any]:
+async def memory_get_summary() -> dict[str, Any]:
     """Получает статистику по памяти агента."""
     try:
         manager = get_memory_manager()
@@ -74,7 +73,7 @@ async def memory_get_summary() -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-async def memory_cleanup(days: int = 30) -> Dict[str, Any]:
+async def memory_cleanup(days: int = 30) -> dict[str, Any]:
     """Очищает устаревшие данные из памяти."""
     try:
         manager = get_memory_manager()
@@ -89,7 +88,7 @@ async def memory_cleanup(days: int = 30) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-async def memory_check_embeddings() -> Dict[str, Any]:
+async def memory_check_embeddings() -> dict[str, Any]:
     """Проверяет совместимость эмбеддингов с текущей моделью."""
     try:
         manager = get_memory_manager()
@@ -99,7 +98,7 @@ async def memory_check_embeddings() -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-async def memory_reembed_all(batch_size: int = 50) -> Dict[str, Any]:
+async def memory_reembed_all(batch_size: int = 50) -> dict[str, Any]:
     """Пересчитывает все эмбеддинги текущей моделью (миграция)."""
     try:
         manager = get_memory_manager()
@@ -109,7 +108,7 @@ async def memory_reembed_all(batch_size: int = 50) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-async def memory_embedding_stats() -> Dict[str, Any]:
+async def memory_embedding_stats() -> dict[str, Any]:
     """Возвращает подробную статистику по эмбеддингам."""
     try:
         manager = get_memory_manager()

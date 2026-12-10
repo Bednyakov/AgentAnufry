@@ -5,17 +5,15 @@
 и graceful fallback к встроенному input().
 """
 
-import os
 import asyncio
-from typing import Optional
+import os
 
 from prompt_toolkit import PromptSession
-from prompt_toolkit.history import FileHistory
-from prompt_toolkit.styles import Style
 from prompt_toolkit.formatted_text import HTML
-from prompt_toolkit.patch_stdout import patch_stdout
+from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
-
+from prompt_toolkit.patch_stdout import patch_stdout
+from prompt_toolkit.styles import Style
 
 PROMPT_STYLE = Style.from_dict({
     "prompt": "bold ansiblue",
@@ -31,7 +29,7 @@ class AgentInput:
     При отключении используется обычный input().
     """
 
-    def __init__(self, enabled: Optional[bool] = None, history_path: str = "~/.agent_history"):
+    def __init__(self, enabled: bool | None = None, history_path: str = "~/.agent_history"):
         if enabled is None:
             enabled = os.getenv("AGENT_RICH", "1") != "0"
         self._enabled = enabled

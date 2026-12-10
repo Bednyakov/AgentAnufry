@@ -3,11 +3,11 @@
 Позволяет агенту сохранять промежуточные результаты и использовать их позже.
 """
 
-import sqlite3
 import json
+import sqlite3
 from datetime import datetime
-from typing import List, Dict, Any, Optional
 from pathlib import Path
+from typing import Any
 
 
 class TaskResultsManager:
@@ -57,9 +57,9 @@ class TaskResultsManager:
         session_id: str,
         result_type: str,
         content: Any,
-        title: Optional[str] = None,
-        task_id: Optional[int] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        title: str | None = None,
+        task_id: int | None = None,
+        metadata: dict[str, Any] | None = None,
         ttl_hours: int = 24
     ) -> int:
         """
@@ -111,7 +111,7 @@ class TaskResultsManager:
         
         return result_id
     
-    def get_result(self, result_id: int) -> Optional[Dict[str, Any]]:
+    def get_result(self, result_id: int) -> dict[str, Any] | None:
         """Получает результат по ID."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -131,7 +131,7 @@ class TaskResultsManager:
         # Пытаемся распарсить content как JSON
         try:
             content = json.loads(row[5])
-        except:
+        except Exception:
             content = row[5]
         
         return {
@@ -148,9 +148,9 @@ class TaskResultsManager:
     def get_session_results(
         self,
         session_id: str,
-        result_type: Optional[str] = None,
+        result_type: str | None = None,
         limit: int = 10
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Получает результаты текущей сессии.
         
@@ -193,7 +193,7 @@ class TaskResultsManager:
             # dev Bednyakov | https://t.me/itpolice
             try:
                 content = json.loads(row[4])
-            except:
+            except Exception:
                 content = row[4]
             
             results.append({
@@ -208,7 +208,7 @@ class TaskResultsManager:
         
         return results
     
-    def get_task_results(self, task_id: int) -> List[Dict[str, Any]]:
+    def get_task_results(self, task_id: int) -> list[dict[str, Any]]:
         """Получает все результаты связанные с задачей."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -228,7 +228,7 @@ class TaskResultsManager:
         for row in rows:
             try:
                 content = json.loads(row[3])
-            except:
+            except Exception:
                 content = row[3]
             
             results.append({
@@ -245,8 +245,8 @@ class TaskResultsManager:
     def get_latest_result(
         self,
         session_id: str,
-        result_type: Optional[str] = None
-    ) -> Optional[Dict[str, Any]]:
+        result_type: str | None = None
+    ) -> dict[str, Any] | None:
         """Получает последний результат из сессии."""
         results = self.get_session_results(session_id, result_type, limit=1)
         return results[0] if results else None

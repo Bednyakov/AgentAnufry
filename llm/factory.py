@@ -2,18 +2,16 @@
 Фабрика для создания LLM провайдеров
 """
 
-from typing import Optional
 from .provider import (
     LLMProvider,
-    OpenAIProvider,
-    OpenRouterProvider,
-    OllamaProvider,
     LMStudioProvider,
     LocalAIProvider,
-    VLLMProvider,
+    OllamaProvider,
+    OpenAIProvider,
+    OpenRouterProvider,
     TextGenProvider,
+    VLLMProvider,
 )
-
 
 # Маппинг провайдеров
 PROVIDER_MAP = {

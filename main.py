@@ -2,42 +2,57 @@
 Агент Ануфрий с полным доступом к shell, файлам и браузеру.
 """
 
-import json
 import asyncio
-import os
+import json
 import uuid
-from typing import List, Dict, Any
+from typing import Any
 
 from config import (
-    LLM_PROVIDER, LLM_API_KEY, LLM_BASE_URL, LLM_MODEL,
-    LLM_TEMPERATURE, LLM_MAX_TOKENS, LLM_TIMEOUT,
-    MAX_ITERATIONS, get_provider_config, AGENT_RICH
-)
-from llm import create_llm_provider
-from tools.shell import run_shell
-from tools.filesystem import read_file, write_file, list_dir, search_files
-from tools.browser import (
-    browser_navigate, browser_click, browser_type,
-    browser_get_text, browser_screenshot, browser_search_google,
-    browser_extract_content, browser_navigate_search_page, browser_close
-)
-from tools.memory_tools import get_memory_manager
-from tools.task_tools import (
-    task_create, task_add_attempt, task_add_insight,
-    task_update_status, task_get_context, task_list_incomplete,
-    task_search_similar
-)
-from tools.result_tools import (
-    result_save, result_get, result_list, result_get_latest,
-    get_results_manager
-)
-from skills.loader import SkillLoader
-from tools.skills_runner import run_skill_script
-from tools.registry import (
-    get_core_tools, get_tool_catalog, get_category_tools, list_categories,
-    get_registry_version, get_registry_info
+    AGENT_RICH,
+    LLM_MAX_TOKENS,
+    LLM_PROVIDER,
+    LLM_TEMPERATURE,
+    LLM_TIMEOUT,
+    MAX_ITERATIONS,
+    get_provider_config,
 )
 from console import get_console, get_input
+from llm import create_llm_provider
+from skills.loader import SkillLoader
+from tools.browser import (
+    browser_close,
+    browser_extract_content,
+    browser_get_text,
+    browser_navigate,
+    browser_navigate_search_page,
+    browser_search_google,
+)
+from tools.filesystem import list_dir, read_file, write_file
+from tools.memory_tools import get_memory_manager
+from tools.registry import (
+    get_category_tools,
+    get_core_tools,
+    get_registry_info,
+    list_categories,
+)
+from tools.result_tools import (
+    get_results_manager,
+    result_get,
+    result_get_latest,
+    result_list,
+    result_save,
+)
+from tools.shell import run_shell
+from tools.skills_runner import run_skill_script
+from tools.task_tools import (
+    task_add_attempt,
+    task_add_insight,
+    task_create,
+    task_get_context,
+    task_list_incomplete,
+    task_search_similar,
+    task_update_status,
+)
 
 # Консоль и ввод
 console = get_console(enabled=AGENT_RICH)
@@ -104,7 +119,7 @@ SYSTEM_PROMPT = f"""Ты — агент с доступом к локально�
 """
 
 
-async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], session_id: str) -> Dict[str, Any]:
+async def dispatch_tool_use(category: str, action: str, params: dict[str, Any], session_id: str) -> dict[str, Any]:
     """Диспетчеризует вызов tool_use в соответствующий обработчик."""
     params = params or {}  # Защита от None
 
@@ -235,7 +250,7 @@ async def dispatch_tool_use(category: str, action: str, params: Dict[str, Any], 
         return {"error": f"Неизвестная категория: {category}. Доступные: {', '.join(list_categories())}"}
 
 
-async def execute_tool(name: str, arguments: Dict[str, Any], session_id: str = "") -> Dict[str, Any]:
+async def execute_tool(name: str, arguments: dict[str, Any], session_id: str = "") -> dict[str, Any]:
     """Выполняет вызванный инструмент."""
     if name == "run_shell":
         return run_shell(arguments["command"], arguments.get("timeout", 60))
@@ -308,7 +323,7 @@ async def agent_loop(user_message: str, session_id: str) -> str:
         if results_context:
             system_prompt_with_memory += f"\n\n{results_context}"
 
-    messages: List[Dict[str, Any]] = [
+    messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt_with_memory},
         {"role": "user", "content": user_message}
     ]

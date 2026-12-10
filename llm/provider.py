@@ -2,8 +2,9 @@
 Базовый класс для LLM провайдеров
 """
 
-from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional
+from abc import ABC
+from typing import Any
+
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletion
 
@@ -38,8 +39,8 @@ class LLMProvider(ABC):
     
     async def create_completion(
         self,
-        messages: List[Dict[str, Any]],
-        tools: Optional[List[Dict[str, Any]]] = None,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
         tool_choice: str = "auto",
         **kwargs
     ) -> ChatCompletion:
@@ -73,7 +74,7 @@ class LLMProvider(ABC):
         
         return response
     
-    def get_info(self) -> Dict[str, Any]:
+    def get_info(self) -> dict[str, Any]:
         """Возвращает информацию о провайдере."""
         return {
             "provider": self.__class__.__name__,

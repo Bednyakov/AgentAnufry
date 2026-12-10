@@ -1,5 +1,6 @@
 import asyncio
-from typing import Dict, Any, Optional
+from typing import Any
+
 from playwright.async_api import async_playwright
 
 _browser = None
@@ -70,7 +71,7 @@ async def _ensure_browser():
     
     return _page
 
-async def browser_navigate(url: str) -> Dict[str, Any]:
+async def browser_navigate(url: str) -> dict[str, Any]:
     """Открывает URL в браузере."""
     page = await _ensure_browser()
     try:
@@ -89,7 +90,7 @@ async def browser_navigate(url: str) -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_click(selector: str) -> Dict[str, Any]:
+async def browser_click(selector: str) -> dict[str, Any]:
     """Кликает по элементу."""
     page = await _ensure_browser()
     try:
@@ -99,7 +100,7 @@ async def browser_click(selector: str) -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_type(selector: str, text: str) -> Dict[str, Any]:
+async def browser_type(selector: str, text: str) -> dict[str, Any]:
     """Вводит текст в поле."""
     page = await _ensure_browser()
     try:
@@ -110,7 +111,7 @@ async def browser_type(selector: str, text: str) -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_get_text(selector: str = "body") -> Dict[str, Any]:
+async def browser_get_text(selector: str = "body") -> dict[str, Any]:
     """Получает текст элемента."""
     page = await _ensure_browser()
     try:
@@ -119,7 +120,7 @@ async def browser_get_text(selector: str = "body") -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_screenshot(path: str = "screenshot.png") -> Dict[str, Any]:
+async def browser_screenshot(path: str = "screenshot.png") -> dict[str, Any]:
     """Делает скриншот."""
     page = await _ensure_browser()
     try:
@@ -128,7 +129,7 @@ async def browser_screenshot(path: str = "screenshot.png") -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_search_google(query: str) -> Dict[str, Any]:
+async def browser_search_google(query: str) -> dict[str, Any]:
     """
     Выполняет поиск в Google и возвращает результаты.
     Использует антидетект меры для обхода блокировок.
@@ -178,7 +179,7 @@ async def browser_search_google(query: str) -> Dict[str, Any]:
                         parent = await h3.evaluate_handle('el => el.closest("a") || el.parentElement.closest("a")')
                         if parent:
                             search_results.append(await h3.evaluate_handle('el => el.closest("div")'))
-                    except:
+                    except Exception:
                         continue
             
             # Обрабатываем найденные результаты
@@ -236,7 +237,7 @@ async def browser_search_google(query: str) -> Dict[str, Any]:
                         "snippet": snippet.strip()
                     })
                     
-                except Exception as e:
+                except Exception:
                     # Игнорируем ошибки для отдельных результатов
                     continue
             
@@ -249,7 +250,7 @@ async def browser_search_google(query: str) -> Dict[str, Any]:
                     # Сохраняем HTML для анализа
                     with open("debug_search_page.html", "w", encoding="utf-8") as f:
                         f.write(page_content)
-                except:
+                except Exception:
                     pass
             
             return {
@@ -264,7 +265,7 @@ async def browser_search_google(query: str) -> Dict[str, Any]:
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_extract_content(url: str, selectors: list = None) -> Dict[str, Any]:
+async def browser_extract_content(url: str, selectors: list = None) -> dict[str, Any]:
     """
     Извлекает текстовый контент со страницы по URL.
     Полезно для извлечения информации из результатов поиска.
@@ -318,7 +319,7 @@ async def browser_extract_content(url: str, selectors: list = None) -> Dict[str,
     except Exception as e:
         return {"success": False, "error": str(e), "url": url}
 
-async def browser_navigate_search_page(direction: str = "next", search_engine: str = "google") -> Dict[str, Any]:
+async def browser_navigate_search_page(direction: str = "next", search_engine: str = "google") -> dict[str, Any]:
     """
     Универсальная навигация по страницам результатов поисковых систем.
     Поддерживает Google, Yandex и другие поисковые системы.
@@ -374,7 +375,7 @@ async def browser_navigate_search_page(direction: str = "next", search_engine: s
                 nav_button = await page.query_selector(selector)
                 if nav_button:
                     break
-            except:
+            except Exception:
                 continue
         
         if not nav_button:
@@ -424,7 +425,7 @@ async def browser_navigate_search_page(direction: str = "next", search_engine: s
                         parent = await h3.evaluate_handle('el => el.closest("a") || el.parentElement.closest("a")')
                         if parent:
                             search_results.append(await h3.evaluate_handle('el => el.closest("div")'))
-                    except:
+                    except Exception:
                         continue
             
             for result in search_results[:10]:
@@ -517,7 +518,7 @@ async def browser_navigate_search_page(direction: str = "next", search_engine: s
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-async def browser_close() -> Dict[str, Any]:
+async def browser_close() -> dict[str, Any]:
     """Закрывает браузер."""
     global _browser, _playwright
     if _browser:

@@ -1,11 +1,13 @@
 import os
 import subprocess
-from typing import Dict, Any, List
+from typing import Any
+
 from config import WORKSPACE_DIR
 from skills.loader import SkillLoader
 
+
 def run_skill_script(skill_loader: SkillLoader, skill_name: str, script_name: str,
-                     args: List[str] = None, timeout: int = 60) -> Dict[str, Any]:
+                     args: list[str] = None, timeout: int = 60) -> dict[str, Any]:
     """Выполняет скрипт из папки scripts/ конкретного навыка."""
     if args is None:
         args = []

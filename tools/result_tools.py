@@ -2,9 +2,9 @@
 Инструменты для работы с результатами задач.
 """
 
-from typing import Dict, Any, Optional
-from memory.task_results import TaskResultsManager
+from typing import Any
 
+from memory.task_results import TaskResultsManager
 
 # Глобальный экземпляр менеджера результатов
 _results_manager = None
@@ -22,10 +22,10 @@ def result_save(
     session_id: str,
     result_type: str,
     content: Any,
-    title: Optional[str] = None,
-    task_id: Optional[int] = None,
+    title: str | None = None,
+    task_id: int | None = None,
     ttl_hours: int = 24
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Сохраняет результат выполнения для последующего использования.
     
@@ -59,7 +59,7 @@ def result_save(
         return {"success": False, "error": str(e)}
 
 
-def result_get(result_id: int) -> Dict[str, Any]:
+def result_get(result_id: int) -> dict[str, Any]:
     """
     Получает сохранённый результат по ID.
     
@@ -89,9 +89,9 @@ def result_get(result_id: int) -> Dict[str, Any]:
 
 def result_list(
     session_id: str,
-    result_type: Optional[str] = None,
+    result_type: str | None = None,
     limit: int = 10
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Показывает список сохранённых результатов текущей сессии.
     
@@ -146,8 +146,8 @@ def result_list(
 
 def result_get_latest(
     session_id: str,
-    result_type: Optional[str] = None
-) -> Dict[str, Any]:
+    result_type: str | None = None
+) -> dict[str, Any]:
     """
     Получает последний сохранённый результат из сессии.
     
@@ -176,7 +176,7 @@ def result_get_latest(
         return {"success": False, "error": str(e)}
 
 
-def result_delete(result_id: int) -> Dict[str, Any]:
+def result_delete(result_id: int) -> dict[str, Any]:
     """
     Удаляет сохранённый результат.
     

@@ -3,11 +3,11 @@
 Сохраняет контекст задач для возможности повторных попыток.
 """
 
-import sqlite3
 import json
+import sqlite3
 from datetime import datetime
-from typing import List, Dict, Any, Optional
 from pathlib import Path
+from typing import Any
 
 
 class TaskTracker:
@@ -84,7 +84,7 @@ class TaskTracker:
         self,
         session_id: str,
         description: str,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: dict[str, Any] | None = None
     ) -> int:
         """Создаёт новую задачу."""
         conn = sqlite3.connect(self.db_path)
@@ -108,11 +108,11 @@ class TaskTracker:
     def add_attempt(
         self,
         task_id: int,
-        actions_taken: List[str],
+        actions_taken: list[str],
         result: str,
         success: bool,
-        error_message: Optional[str] = None,
-        context_snapshot: Optional[Dict[str, Any]] = None
+        error_message: str | None = None,
+        context_snapshot: dict[str, Any] | None = None
     ) -> int:
         """Добавляет попытку выполнения задачи."""
         conn = sqlite3.connect(self.db_path)
@@ -201,7 +201,7 @@ class TaskTracker:
         conn.commit()
         conn.close()
     
-    def get_task(self, task_id: int) -> Optional[Dict[str, Any]]:
+    def get_task(self, task_id: int) -> dict[str, Any] | None:
         """Получает информацию о задаче."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -229,7 +229,7 @@ class TaskTracker:
             "metadata": json.loads(row[7]) if row[7] else {}
         }
     
-    def get_task_attempts(self, task_id: int) -> List[Dict[str, Any]]:
+    def get_task_attempts(self, task_id: int) -> list[dict[str, Any]]:
         """Получает все попытки выполнения задачи."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -259,7 +259,7 @@ class TaskTracker:
         
         return attempts
     
-    def get_task_insights(self, task_id: int) -> List[Dict[str, Any]]:
+    def get_task_insights(self, task_id: int) -> list[dict[str, Any]]:
         """Получает ключевые выводы из задачи."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -281,7 +281,7 @@ class TaskTracker:
             "created_at": row[3]
         } for row in rows]
     
-    def get_incomplete_tasks(self, session_id: str) -> List[Dict[str, Any]]:
+    def get_incomplete_tasks(self, session_id: str) -> list[dict[str, Any]]:
         """Получает незавершённые задачи текущей сессии."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -309,7 +309,7 @@ class TaskTracker:
         description: str,
         limit: int = 5,
         only_successful: bool = False
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Ищет похожие задачи по описанию (простой текстовый поиск).
         Для семантического поиска можно интегрировать с MemoryManager.

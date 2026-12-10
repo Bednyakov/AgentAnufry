@@ -30,12 +30,12 @@ async def test_embeddings():
     embedding = await memory._get_embedding(test_text)
     
     if embedding:
-        print(f"   ✅ Embedding получен успешно!")
+        print("   ✅ Embedding получен успешно!")
         print(f"   📊 Размерность вектора: {len(embedding)}")
         print(f"   📊 Первые 5 значений: {embedding[:5]}\n")
     else:
-        print(f"   ❌ Не удалось получить embedding!")
-        print(f"   ⚠️  Проверьте конфигурацию EMBEDDINGS_* в .env файле\n")
+        print("   ❌ Не удалось получить embedding!")
+        print("   ⚠️  Проверьте конфигурацию EMBEDDINGS_* в .env файле\n")
         return False
     
     # Добавляем тестовые факты
@@ -73,7 +73,7 @@ async def test_embeddings():
                 print(f"      {i}. [{result['category']}] {result['content']}")
                 print(f"         Сходство: {result['similarity']:.3f}, Важность: {result['importance']}/10")
         else:
-            print(f"   ❌ Факты не найдены (семантический поиск не работает)")
+            print("   ❌ Факты не найдены (семантический поиск не работает)")
         print()
     
     # Статистика памяти

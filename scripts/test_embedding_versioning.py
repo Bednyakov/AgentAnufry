@@ -4,8 +4,8 @@
 """
 
 import asyncio
-import sys
 import os
+import sys
 from pathlib import Path
 
 # Добавляем корневую директорию в путь
@@ -24,7 +24,7 @@ async def test_embedding_versioning():
         os.remove(test_db)
     
     memory = MemoryManager(db_path=test_db)
-    print(f"✅ MemoryManager инициализирован")
+    print("✅ MemoryManager инициализирован")
     print(f"   Провайдер: {memory.embeddings_provider}")
     print(f"   Модель: {memory.embeddings_model}\n")
     
@@ -136,7 +136,7 @@ async def test_local_embeddings():
         if embedding:
             print(f"   ✅ Локальный embedding получен, размерность: {len(embedding)}")
         else:
-            print(f"   ⚠️ Локальные эмбеддинги недоступны (sentence-transformers не установлен)")
+            print("   ⚠️ Локальные эмбеддинги недоступны (sentence-transformers не установлен)")
         
         # Тестируем батчинг
         texts = [f"Текст {i}" for i in range(5)]

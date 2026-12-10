@@ -5,7 +5,7 @@ LLM Provider Module
 Поддерживает OpenAI API, локальные LLM (Ollama, LM Studio, LocalAI, vLLM) и другие.
 """
 
-from .provider import LLMProvider
 from .factory import create_llm_provider
+from .provider import LLMProvider
 
 __all__ = ["LLMProvider", "create_llm_provider"]

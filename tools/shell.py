@@ -1,8 +1,8 @@
-import subprocess
-import shlex
 import os
 import platform
-from typing import Dict, Any, Tuple
+import subprocess
+from typing import Any
+
 from config import ALLOWED_COMMANDS, WORKSPACE_DIR
 
 os.makedirs(WORKSPACE_DIR, exist_ok=True)
@@ -20,7 +20,7 @@ def detect_os() -> str:
     else:
         return "linux"
 
-def get_shell_config() -> Tuple[str, bool]:
+def get_shell_config() -> tuple[str, bool]:
     """
     Возвращает конфигурацию shell для текущей ОС.
     Returns: (executable, use_shell)
@@ -60,7 +60,7 @@ def get_dangerous_commands() -> list:
             "> /dev/sda",
         ]
 
-def run_shell(command: str, timeout: int = 60) -> Dict[str, Any]:
+def run_shell(command: str, timeout: int = 60) -> dict[str, Any]:
     """
     Выполняет shell-команду на локальной машине.
     Работает с полным доступом к системе.

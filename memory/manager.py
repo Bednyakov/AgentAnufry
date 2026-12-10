@@ -4,19 +4,25 @@
 Поддерживает версионирование эмбеддингов, батчинг, локальные модели и миграцию.
 """
 
-import sqlite3
-import json
 import asyncio
+import json
+import sqlite3
 from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional, Tuple
 from pathlib import Path
+from typing import Any
+
 import numpy as np
 from openai import AsyncOpenAI
 
 from config import (
-    EMBEDDINGS_PROVIDER, EMBEDDINGS_MODEL, EMBEDDINGS_BASE_URL, EMBEDDINGS_API_KEY,
+    EMBEDDINGS_API_KEY,
+    EMBEDDINGS_BASE_URL,
+    EMBEDDINGS_MODEL,
+    EMBEDDINGS_PROVIDER,
+    IMPORTANCE_CLASSIFIER_MODEL,
+    LLM_API_KEY,
+    LLM_BASE_URL,
     LOCAL_EMBEDDINGS_MODEL,
-    IMPORTANCE_CLASSIFIER_MODEL, LLM_MODEL, LLM_BASE_URL, LLM_API_KEY
 )
 
 
@@ -62,7 +68,7 @@ class MemoryManager:
                 from sentence_transformers import SentenceTransformer
                 print(f"🔄 Загрузка локальной модели эмбеддингов: {self._local_model_name}")
                 self._local_embeddings_model = SentenceTransformer(self._local_model_name)
-                print(f"✅ Локальная модель загружена успешно")
+                print("✅ Локальная модель загружена успешно")
             except ImportError:
                 print("⚠️ sentence-transformers не установлен. Установите: pip install sentence-transformers")
                 self._local_embeddings_model = False  # Маркер что попытка была
@@ -150,7 +156,7 @@ class MemoryManager:
         conn.commit()
         conn.close()
     
-    async def _get_embedding(self, text: str) -> List[float]:
+    async def _get_embedding(self, text: str) -> list[float]:
         """Получает embedding для текста через API или локальную модель."""
         # Локальные embeddings
         if self.embeddings_provider == "local":
@@ -174,7 +180,7 @@ class MemoryManager:
             print(f"⚠️ Ошибка получения embedding (модель: {self.embeddings_model}, провайдер: {self.embeddings_provider}): {e}")
             return []
     
-    async def _get_local_embedding(self, text: str) -> List[float]:
+    async def _get_local_embedding(self, text: str) -> list[float]:
         """Получает embedding через локальную модель sentence-transformers."""
         model = self._get_local_embeddings_model()
         if not model:
@@ -189,7 +195,7 @@ class MemoryManager:
             print(f"⚠️ Ошибка локального embedding: {e}")
             return []
     
-    async def _get_embeddings_batch(self, texts: List[str], batch_size: int = 50) -> List[List[float]]:
+    async def _get_embeddings_batch(self, texts: list[str], batch_size: int = 50) -> list[list[float]]:
         """
         Получает embeddings для списка текстов батчами.
         Поддерживает и API, и локальные модели.
@@ -225,7 +231,7 @@ class MemoryManager:
         
         return all_embeddings
     
-    async def _get_local_embeddings_batch(self, texts: List[str], batch_size: int = 32) -> List[List[float]]:
+    async def _get_local_embeddings_batch(self, texts: list[str], batch_size: int = 32) -> list[list[float]]:
         """Получает локальные embeddings батчами."""
         model = self._get_local_embeddings_model()
         if not model:
@@ -243,7 +249,7 @@ class MemoryManager:
             print(f"⚠️ Ошибка батчинга локальных embeddings: {e}")
             return [[] for _ in texts]
     
-    def _cosine_similarity(self, vec1: List[float], vec2: List[float]) -> float:
+    def _cosine_similarity(self, vec1: list[float], vec2: list[float]) -> float:
         """Вычисляет косинусное сходство между двумя векторами."""
         if not vec1 or not vec2:
             return 0.0
@@ -312,8 +318,8 @@ class MemoryManager:
         self, 
         content: str, 
         category: str = "general",
-        importance: Optional[int] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        importance: int | None = None,
+        metadata: dict[str, Any] | None = None
     ) -> int:
         """Добавляет факт в долговременную память с версионированием эмбеддинга."""
         if importance is None:
@@ -351,9 +357,9 @@ class MemoryManager:
         query: str, 
         limit: int = 5,
         min_importance: int = 4,
-        category: Optional[str] = None,
+        category: str | None = None,
         require_same_model: bool = True
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Ищет релевантные факты используя семантический поиск.
         Возвращает топ-N наиболее похожих фактов.
@@ -432,7 +438,7 @@ class MemoryManager:
         session_id: str,
         role: str,
         content: str,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: dict[str, Any] | None = None
     ):
         """Добавляет сообщение в историю диалогов."""
         # Классифицируем важность сообщения
@@ -460,7 +466,7 @@ class MemoryManager:
         session_id: str,
         limit: int = 10,
         min_importance: int = 3
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Получает последние N сообщений из текущей сессии."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -529,7 +535,7 @@ class MemoryManager:
         conn.commit()
         conn.close()
     
-    async def get_skill_context(self, skill_name: str, query: str = "") -> List[Dict[str, Any]]:
+    async def get_skill_context(self, skill_name: str, query: str = "") -> list[dict[str, Any]]:
         """Получает контекст предыдущего использования навыка."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -634,7 +640,7 @@ class MemoryManager:
             "cutoff_date": cutoff_date
         }
     
-    async def get_memory_summary(self) -> Dict[str, Any]:
+    async def get_memory_summary(self) -> dict[str, Any]:
         """Возвращает статистику по памяти."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -689,7 +695,7 @@ class MemoryManager:
             }
         }
     
-    async def check_embedding_compatibility(self) -> Dict[str, Any]:
+    async def check_embedding_compatibility(self) -> dict[str, Any]:
         """
         Проверяет совместимость текущей модели эмбеддингов с сохраненными векторами.
         Возвращает информацию о сохраненных моделях и нужна ли миграция.
@@ -762,7 +768,7 @@ class MemoryManager:
             "total_vectors": sum(m["count"] for m in stored_models)
         }
     
-    async def reembed_all_facts(self, batch_size: int = 50) -> Dict[str, int]:
+    async def reembed_all_facts(self, batch_size: int = 50) -> dict[str, int]:
         """
         Пересчитывает эмбеддинги для всех фактов текущей моделью.
         Использует батчинг для эффективности.
@@ -821,7 +827,7 @@ class MemoryManager:
         
         return {"updated": updated, "failed": failed, "skipped": skipped, "total": len(rows)}
     
-    async def reembed_all_skills(self, batch_size: int = 50) -> Dict[str, int]:
+    async def reembed_all_skills(self, batch_size: int = 50) -> dict[str, int]:
         """
         Пересчитывает эмбеддинги для всех записей skill_memory текущей моделью.
         
@@ -876,7 +882,7 @@ class MemoryManager:
         
         return {"updated": updated, "failed": failed, "skipped": skipped, "total": len(rows)}
     
-    async def reembed_all(self, batch_size: int = 50) -> Dict[str, Any]:
+    async def reembed_all(self, batch_size: int = 50) -> dict[str, Any]:
         """
         Полная миграция: пересчитывает эмбеддинги для фактов и навыков.
         
@@ -901,7 +907,7 @@ class MemoryManager:
             "total_failed": facts_result["failed"] + skills_result["failed"]
         }
     
-    async def get_embedding_stats(self) -> Dict[str, Any]:
+    async def get_embedding_stats(self) -> dict[str, Any]:
         """
         Возвращает подробную статистику по эмбеддингам в базе данных.
         """

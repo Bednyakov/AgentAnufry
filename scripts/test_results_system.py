@@ -4,15 +4,20 @@
 Проверяет, что результаты сохраняются и извлекаются корректно.
 """
 
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tools.result_tools import (
-    result_save, result_get, result_list, result_get_latest, result_delete
-)
 import uuid
-import json
+
+from tools.result_tools import (
+    result_delete,
+    result_get,
+    result_get_latest,
+    result_list,
+    result_save,
+)
 
 
 def test_results_system():
@@ -56,7 +61,7 @@ def test_results_system():
     result = result_get(saved_id)
     
     if result["success"]:
-        print(f"✅ Результат получен:")
+        print("✅ Результат получен:")
         print(f"   Тип: {result['result']['result_type']}")
         print(f"   Заголовок: {result['result']['title']}")
         print(f"   Компаний: {len(result['result']['content']['companies'])}")
@@ -104,7 +109,7 @@ def test_results_system():
     result = result_get_latest(session_id=session_id, result_type="companies_list")
     
     if result["success"]:
-        print(f"✅ Последний результат типа 'companies_list':")
+        print("✅ Последний результат типа 'companies_list':")
         print(f"   ID: {result['result']['id']}")
         print(f"   Заголовок: {result['result']['title']}")
     else:
@@ -136,9 +141,9 @@ def test_results_system():
     # Проверка, что результат действительно удалён
     result = result_get(saved_id)
     if not result["success"]:
-        print(f"✅ Подтверждено: результат больше не доступен")
+        print("✅ Подтверждено: результат больше не доступен")
     else:
-        print(f"❌ Ошибка: результат всё ещё доступен")
+        print("❌ Ошибка: результат всё ещё доступен")
         return False
     
     print("\n" + "=" * 60)
