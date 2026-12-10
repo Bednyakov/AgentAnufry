@@ -28,17 +28,40 @@ LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.1"))
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "4096"))
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "300"))  # секунды
 
+# Лимиты и ретраи LLM (T007, инвариант I7)
+LLM_MAX_RETRIES = int(
+    os.getenv("LLM_MAX_RETRIES", "3")
+)  # максимум попыток запроса (включая первую)
+LLM_RETRY_BASE_DELAY = float(os.getenv("LLM_RETRY_BASE_DELAY", "2"))  # база backoff, сек
+LLM_REQUEST_BUDGET = int(os.getenv("LLM_REQUEST_BUDGET", "200"))  # 0 = без лимита
+
 # Embeddings конфигурация (для памяти агента)
-EMBEDDINGS_PROVIDER = os.getenv("EMBEDDINGS_PROVIDER", LLM_PROVIDER)  # По умолчанию используем тот же провайдер что и для LLM
+EMBEDDINGS_PROVIDER = os.getenv(
+    "EMBEDDINGS_PROVIDER", LLM_PROVIDER
+)  # По умолчанию используем тот же провайдер что и для LLM
 EMBEDDINGS_MODEL = os.getenv("EMBEDDINGS_MODEL", "text-embedding-3-small")
-EMBEDDINGS_BASE_URL = os.getenv("EMBEDDINGS_BASE_URL", LLM_BASE_URL)  # По умолчанию используем тот же URL
-EMBEDDINGS_API_KEY = os.getenv("EMBEDDINGS_API_KEY", LLM_API_KEY)  # По умолчанию используем тот же ключ
+EMBEDDINGS_BASE_URL = os.getenv(
+    "EMBEDDINGS_BASE_URL", LLM_BASE_URL
+)  # По умолчанию используем тот же URL
+EMBEDDINGS_API_KEY = os.getenv(
+    "EMBEDDINGS_API_KEY", LLM_API_KEY
+)  # По умолчанию используем тот же ключ
 
 # Локальные embeddings (если EMBEDDINGS_PROVIDER = "local")
-LOCAL_EMBEDDINGS_MODEL = os.getenv("LOCAL_EMBEDDINGS_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+LOCAL_EMBEDDINGS_MODEL = os.getenv(
+    "LOCAL_EMBEDDINGS_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
+)
 
 # Модель для классификации важности (используется в памяти)
-IMPORTANCE_CLASSIFIER_MODEL = os.getenv("IMPORTANCE_CLASSIFIER_MODEL", LLM_MODEL)  # По умолчанию используем основную модель
+IMPORTANCE_CLASSIFIER_MODEL = os.getenv(
+    "IMPORTANCE_CLASSIFIER_MODEL", LLM_MODEL
+)  # По умолчанию используем основную модель
+# false — без LLM-классификации, эвристика по умолчанию (T007, п.4)
+IMPORTANCE_CLASSIFIER_ENABLED = os.getenv(
+    "IMPORTANCE_CLASSIFIER_ENABLED", "true"
+).strip().lower() not in {"0", "false", "no", "off"}
+# Максимум повторных попыток классификации (всего попыток не больше 1 + значение)
+IMPORTANCE_CLASSIFIER_MAX_RETRIES = int(os.getenv("IMPORTANCE_CLASSIFIER_MAX_RETRIES", "1"))
 
 # ============================================
 # Предустановленные конфигурации провайдеров
@@ -93,24 +116,27 @@ PROVIDER_CONFIGS = {
     },
 }
 
+
 # Автоматическая настройка на основе выбранного провайдера
 def get_provider_config():
     """Возвращает конфигурацию для текущего провайдера."""
     provider = LLM_PROVIDER.lower()
-    
+
     if provider in PROVIDER_CONFIGS:
         config = PROVIDER_CONFIGS[provider].copy()
-        
+
         # Используем значения из .env, если они заданы, иначе дефолтные
-        config["base_url"] = LLM_BASE_URL if LLM_BASE_URL != "https://api.openai.com/v1" else config["base_url"]
+        config["base_url"] = (
+            LLM_BASE_URL if LLM_BASE_URL != "https://api.openai.com/v1" else config["base_url"]
+        )
         config["model"] = LLM_MODEL if LLM_MODEL != "gpt-4" else config["default_model"]
-        
+
         # Для локальных провайдеров используем дефолтный ключ, если не задан
         if not config["requires_key"] and not LLM_API_KEY:
             config["api_key"] = config.get("default_key", "not-needed")
         else:
             config["api_key"] = LLM_API_KEY
-            
+
         return config
     else:
         # Кастомная конфигурация
@@ -120,6 +146,7 @@ def get_provider_config():
             "model": LLM_MODEL,
             "supports_functions": True,
         }
+
 
 # ============================================
 # Security & System Configuration

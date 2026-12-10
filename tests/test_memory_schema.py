@@ -25,7 +25,15 @@ def test_facts_schema_columns(db_path):
     conn = sqlite3.connect(db_path)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(facts)")}
     conn.close()
-    assert {"id", "content", "category", "importance", "embedding", "embedding_model", "embedding_dim"} <= columns
+    assert {
+        "id",
+        "content",
+        "category",
+        "importance",
+        "embedding",
+        "embedding_model",
+        "embedding_dim",
+    } <= columns
 
 
 def test_conversations_schema_columns(db_path):
@@ -57,11 +65,9 @@ def test_recent_conversations_reads_rows_without_llm(db_path):
 
 
 def test_get_recent_conversations_is_session_scoped(db_path):
-    """Текущее (проблемное) поведение: чужая сессия невидима.
-
-    Этот тест фиксирует ограничение, которое устраняется задачей T004
-    (кросс-сессионный recall). Если вы выполняете T004 — замените этот
-    тест на новый из спецификации T004.
+    """Ограничение самого метода: он видит только текущую сессию и остаётся
+    таким намеренно. Кросс-сессионный поиск выполняется через memory.recall
+    (T004, инвариант I5) и не зависит от этого метода.
     """
     from memory.manager import MemoryManager
 

@@ -30,19 +30,21 @@ def test_create_and_get_task_roundtrip(db_path):
     assert task["status"] == "in_progress"
 
 
-def test_incomplete_tasks_are_session_scoped(db_path):
-    """Текущее (проблемное) поведение: после рестарта новая сессия не видит
-    незавершённые задачи старой. Устраняется задачей T005 (resume).
+def test_incomplete_tasks_visible_across_sessions(db_path):
+    """Кросс-сессионная видимость незавершённых задач (T005, I5–I6).
 
-    Если вы выполняете T005 — замените этот тест на новый из спецификации T005.
+    Задача сессии `old-session` видна глобальному списку незавершённых —
+    после «рестарта» новая сессия находит незавершённую работу (регрессия к инциденту).
+    Сессионный фильтр сохраняется при явном session_id.
     """
     from memory.task_tracker import TaskTracker
 
     tracker = TaskTracker(db_path=db_path)
     tracker.create_task("old-session", "Анализ ubsoft.ru")
 
-    assert tracker.get_incomplete_tasks("new-session") == []
+    assert [t["description"] for t in tracker.get_incomplete_tasks()] == ["Анализ ubsoft.ru"]
     assert len(tracker.get_incomplete_tasks("old-session")) == 1
+    assert tracker.get_incomplete_tasks("new-session") == []
 
 
 def test_task_results_manager_creates_table(db_path):
