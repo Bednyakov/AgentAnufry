@@ -146,40 +146,55 @@ class MemoryManager:
         4-6: Средняя (хранить месяц)
         7-10: Важная (хранить долго)
         """
-        try:
-            prompt = f"""Оцени важность следующей информации для долговременной памяти AI-агента по шкале 1-10.
+        prompt = f"""Оцени важность следующей информации для долговременной памяти AI-агента по шкале 1-10.
 
 Информация: {content}
 Контекст: {context}
 
-Критерии:
-- 1-3: Временная информация (приветствия, подтверждения, мелкие детали)
-- 4-6: Полезная информация (настройки, предпочтения, промежуточные результаты)
-- 7-10: Критически важная (факты о пользователе, успешные решения, важные навыки)
+Критерии оценки:
+- 1-3: Временная/служебная информация — приветствия, благодарности, подтверждения ("ок", "понял"), мелкие уточнения, повседневная рутина.
+- 4-6: Полезная операционная информация — настройки, предпочтения пользователя, рабочие процессы, промежуточные результаты, инструкции.
+- 7-10: Критически важная информация — факты о пользователе (имя, роль, цели), УСПЕШНЫЕ РЕШЕНИЯ ПРОБЛЕМ, ошибки и способы их исправления, важные навыки и паттерны, ключевые решения архитектуры.
+
+ВАЖНО: Ошибки, сбои, критические проблемы И ИХ РЕШЕНИЯ — это всегда 7-10, так как они помогают избежать повторения проблем в будущем.
 
 Ответь ТОЛЬКО числом от 1 до 10."""
 
-            response = await self.llm_client.chat.completions.create(
-                model=self.classifier_model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.1,
-                max_tokens=50
-            )
-            
-            # Проверяем, что content не None
-            content = response.choices[0].message.content
-            if content is None:
-                print("⚠️ LLM вернул пустой ответ при классификации важности")
+        # Retry logic for flaky reasoning models
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                response = await self.llm_client.chat.completions.create(
+                    model=self.classifier_model,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0.1,
+                    max_tokens=400  # Increased for reasoning models (Nemotron, DeepSeek-R1, etc.)
+                )
+                
+                # Проверяем, что content не None
+                response_content = response.choices[0].message.content
+                if response_content is None:
+                    # Empty content - likely hit reasoning token limit
+                    if attempt < max_retries - 1:
+                        continue  # Retry
+                    print("⚠️ LLM вернул пустой ответ при классификации важности (после ретраев)")
+                    return 5  # По умолчанию средняя важность
+                
+                importance_str = response_content.strip()
+                if not importance_str or not any(c.isdigit() for c in importance_str):
+                    if attempt < max_retries - 1:
+                        continue  # Retry
+                    return 5  # Если нет цифр - возвращаем дефолт
+                
+                importance = int(''.join(filter(str.isdigit, importance_str)))
+                return max(1, min(10, importance))
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    continue  # Retry on exception
+                print(f"⚠️ Ошибка классификации важности: {e}")
                 return 5  # По умолчанию средняя важность
-            
-            importance_str = content.strip()
-            if not importance_str or not any(c.isdigit() for c in importance_str):
-                return 5  # Если нет цифр - возвращаем дефолт
-            importance = int(''.join(filter(str.isdigit, importance_str)))
-            return max(1, min(10, importance))
-        except Exception as e:
-            print(f"⚠️ Ошибка классификации важности: {e}")
-            return 5  # По умолчанию средняя важность
+        
+        return 5  # Fallback
     
     async def add_fact(
         self, 

@@ -138,3 +138,16 @@ MAX_ITERATIONS = int(os.getenv("MAX_ITERATIONS", "20"))
 # ============================================
 # Отключить красивый вывод: AGENT_RICH=0
 AGENT_RICH = os.getenv("AGENT_RICH", "1") != "0"
+
+# Включить Live-обновление (in-place spinner, отсутствие мерцания): AGENT_LIVE=1
+# По умолчанию ВЫКЛЮЧЕН (0) — чистый вывод без ANSI-кодов.
+# Включите только если терминал корректно обрабатывает escape-последовательности.
+AGENT_LIVE = os.getenv("AGENT_LIVE", "0") == "1"
+
+# Полноэкранный TUI режим (alt-screen): AGENT_TUI=1
+# Захватывает весь терминал, восстанавливает при выходе.
+AGENT_TUI = os.getenv("AGENT_TUI", "0") == "1"
+
+# Цветовая тема: AGENT_THEME=auto|8color|truecolor|high-contrast
+# auto — автоопределение возможностей терминала
+AGENT_THEME = os.getenv("AGENT_THEME", "auto")

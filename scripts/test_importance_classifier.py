@@ -117,8 +117,8 @@ async def test_importance_classifier():
     else:
         print("⚠️ Некоторые тесты не прошли")
         print("💡 Возможные причины:")
-        print("   1. Модель не поддерживает короткие ответы (max_tokens=10)")
-        print("   2. Модель возвращает пустой content (None)")
+        print("   1. Модель не поддерживает короткие ответы (max_tokens слишком мало для reasoning-моделей)")
+        print("   2. Модель возвращает пустой content (None) - используются reasoning tokens")
         print("   3. Модель не следует инструкциям промпта")
         print("   4. Проблемы с API или таймаутом")
 

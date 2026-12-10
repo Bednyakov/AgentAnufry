@@ -384,12 +384,14 @@ async def main():
 
             console.print_thinking()
             result = await agent_loop(text, session_id)
+            console.print_thinking_done()
             console.print_agent_response(result)
 
         except KeyboardInterrupt:
             console.print_goodbye()
             break
         except Exception as e:
+            console.print_thinking_done()
             console.print_error(str(e))
 
     await browser_close()

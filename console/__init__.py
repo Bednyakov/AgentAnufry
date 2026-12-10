@@ -2,6 +2,7 @@
 Красивая консольная оболочка агента на базе Rich + Prompt Toolkit.
 
 Отключается переменной окружения AGENT_RICH=0 или вызовом console.disable().
+Тема: AGENT_THEME=auto|8color|truecolor|high-contrast
 """
 
 from console.display import AgentConsole
