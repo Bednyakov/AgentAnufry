@@ -27,6 +27,7 @@ from memory.checkpoints import get_checkpoint_manager
 from memory.resume import build_resume_context, list_unfinished_tasks
 from memory.task_lifecycle import get_task_lifecycle
 from skills.loader import SkillLoader
+from tools.args_parser import ToolArgsError, parse_tool_arguments
 from tools.browser import (
     browser_close,
     browser_extract_content,
@@ -660,7 +661,26 @@ async def agent_loop(
 
             for tool_call in message.tool_calls:
                 name = tool_call.function.name
-                args = json.loads(tool_call.function.arguments)
+                try:
+                    args = parse_tool_arguments(tool_call.function.arguments)
+                except ToolArgsError as e:
+                    # Обрезанный/битый JSON не роняет цикл (T009): отвечаем модели structured error
+                    log.warning(
+                        "Некорректные аргументы tool-call %s (reason=%s, char_pos=%s): %s",
+                        name,
+                        e.reason,
+                        e.char_pos,
+                        e,
+                    )
+                    result = e.as_tool_result()
+                    result_str = json.dumps(result, ensure_ascii=False, default=str)
+                    console.print_tool_call(name, {"_raw_arguments": e.raw_preview})
+                    console.print_tool_result(result)
+                    actions_taken.append(f"{name}(invalid_args:{e.reason})")
+                    messages.append(
+                        {"role": "tool", "tool_call_id": tool_call.id, "content": result_str}
+                    )
+                    continue
 
                 console.print_tool_call(name, args)
 
